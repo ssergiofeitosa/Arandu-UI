@@ -48,14 +48,6 @@ export function ForgotPasswordPage() {
             Voltar ao login
           </Link>
 
-          <div className="mt-8">
-            <img
-              src="/arandu-logo-clear.svg"
-              alt="Arandu · Saber Digital"
-              className="h-[34px] w-auto select-none"
-            />
-          </div>
-
           <h1 className="mt-8 max-w-md text-balance text-3xl font-bold leading-[1.12] tracking-tight text-white sm:text-4xl">
             Recupere o acesso à sua estante digital.
           </h1>

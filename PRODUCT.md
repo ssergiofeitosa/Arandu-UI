@@ -9,7 +9,8 @@ web
 ## Users
 
 - **Estudantes do Ensino Médio** do *Colégio Estadual de Tempo Integral Paulo José de Oliveira*, acessando por celulares simples com internet limitada ou computadores da escola para descobrir obras, emprestar e ler.
-- **Docentes e Coordenação de Acervo**, responsáveis por cadastrar obras digitais no catálogo, definir disponibilidade e cadastrar/gerenciar os estudantes na plataforma.
+- **Superusuário (Admin Técnico — Django Admin):** provisionado inicialmente pelos desenvolvedores (`createsuperuser`); é o único que acessa o **Django Admin (`/admin/`)** para cadastrar/gerenciar **Docentes e Bibliotecários** e realizar manutenção técnica.
+- **Docentes e Coordenação de Acervo (Bibliotecários):** cadastrados pelo Superusuário no `/admin/`; fazem toda a gestão escolar dentro do site React (publicam obras digitais no catálogo, gerenciam empréstimos e cadastram/gerenciam **Estudantes e Turmas**).
 
 ## Product Purpose
 
@@ -28,17 +29,17 @@ Plataforma institucional dedicada à escola pública estadual que diferencia cla
 
 ## Capabilities and Constraints
 
-- **Fluxos confirmados:** vitrine institucional (`/`), autenticação JWT (`/login`), recuperação de senha (`/esqueci-senha` e `/redefinir-senha`), catálogo filtrável por categoria/formato/busca (`/catalogo`), página da obra (`/livros/:id`), estante de empréstimos do estudante (`/meus-emprestimos`) e painel docente com gestão do acervo e cadastro/edição/ativação de alunos (`/admin-acervo`).
+- **Fluxos confirmados:** vitrine institucional (`/`), autenticação JWT (`/login`), recuperação de senha (`/esqueci-senha` e `/redefinir-senha`), catálogo filtrável por categoria/formato/busca (`/catalogo`), página da obra (`/livros/:id`), estante de empréstimos do estudante (`/meus-emprestimos`) e painel docente com gestão do acervo e cadastro/edição/ativação de alunos e turmas (`/admin-acervo`).
 - **Regra de leitura e empréstimo:** obras de domínio público liberam download direto (PDF ou EPUB) com recomendação de apps; obras de aluguel temporário (somente PDF) exigem empréstimo para leitura no visualizador web embutido no navegador.
 - **Decisão em aberto:** a duração exata do prazo de aluguel temporário ainda não está definida (não fixar quantidade específica de dias como regra permanente do produto).
-- **RBAC ativo:** `DevRoleSwitcher` removido; o controle de acesso separa permissões de estudante (`catalog:read`, `loans:self`) e bibliotecário/docente (`catalog:read`, `admin:*`) com validação real na API Django.
+- **RBAC ativo:** `DevRoleSwitcher` removido; o site React separa 2 perfis validados na API Django (`student`: `catalog:read`, `loans:self`; `teacher`: `catalog:read`, `admin:panel`, `admin:books`, `admin:students`, `admin:classes`). O cadastro de novos professores/bibliotecários fica restrito ao Superusuário no Django Admin (`/admin/`).
 
 ## Brand Commitments
 
 - Nome oficial: **Arandu · Saber Digital**.
 - Instituição vinculada: *Colégio Estadual de Tempo Integral Paulo José de Oliveira*.
 - Comunicação 100% em português brasileiro acessível, objetiva e não punitiva (especialmente em avisos de atraso ou erros de formulário).
-- Ativos oficiais de marca: `public/arandu-logo-dark.svg` e `public/arandu-logo-clear.svg`.
+- Ativos oficiais de marca: `public/arandu.svg`.
 - Landing page (`/`): seção Hero mantida limpa sem botões extras no bloco inicial (acesso via barra superior e destaques do acervo).
 
 ## Evidence on Hand

@@ -45,9 +45,9 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
             className="inline-flex shrink-0 items-center rounded-sm focus-visible:outline-focus"
           >
             <img
-              src="/arandu-logo-dark.svg"
+              src="/arandu.svg"
               alt="Arandu · Saber Digital"
-              className="h-[26px] w-auto select-none md:h-[32px]"
+              className="h-[30px] w-auto select-none md:h-[36px]"
             />
           </Link>
 
@@ -269,9 +269,9 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
           <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-5 pt-8 sm:flex-row sm:items-center sm:px-6 lg:px-10">
             <div className="flex flex-col gap-1.5">
               <img
-                src="/arandu-logo-dark.svg"
+                src="/arandu.svg"
                 alt="Arandu · Saber Digital"
-                className="h-[24px] w-fit select-none"
+                className="h-[26px] w-fit select-none"
               />
               <p className="text-xs text-muted">
                 {SCHOOL_NAME} • Biblioteca Digital Escolar
