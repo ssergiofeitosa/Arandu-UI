@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   AlertCircle,
   BookCopy,
+  BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -15,6 +16,7 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   UserCheck,
   UserPlus,
@@ -39,6 +41,7 @@ import {
   updateAdminBook,
   type SaveAdminBookInput,
 } from '@/services/acervoService'
+import { listAdminLoans, returnLoan } from '@/services/emprestimoService'
 import {
   createAluno,
   createTurma,
@@ -53,11 +56,13 @@ import type {
   Book,
   CatalogCategory,
   ClassRoom,
+  LoanRecord,
+  LoanStatus,
   SchoolShiftCode,
   Student,
 } from '@/types/arandu'
 
-type AdminTab = 'books' | 'students'
+type AdminTab = 'books' | 'students' | 'loans'
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -67,7 +72,7 @@ function getInitials(name: string): string {
 }
 
 export function AdminCatalogPage() {
-  const { user, can, schoolLoans, notify } = useApp()
+  const { user, can, notify } = useApp()
 
   const [activeTab, setActiveTab] = useState<AdminTab>('books')
   const [summary, setSummary] = useState<AdminSummary | null>(null)
@@ -88,6 +93,22 @@ export function AdminCatalogPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingBook, setEditingBook] = useState<Book | null>(null)
   const [loansBook, setLoansBook] = useState<Book | null>(null)
+  const [bookLoans, setBookLoans] = useState<LoanRecord[]>([])
+  const [bookLoansLoading, setBookLoansLoading] = useState(false)
+  const [bookLoansError, setBookLoansError] = useState('')
+
+  // Estado real da API para Empréstimos (T4.1 — Onda 3)
+  const [adminLoans, setAdminLoans] = useState<LoanRecord[]>([])
+  const [loansTotal, setLoansTotal] = useState(0)
+  const [loansPage, setLoansPage] = useState(1)
+  const [loansTotalPages, setLoansTotalPages] = useState(1)
+  const [loansLoading, setLoansLoading] = useState(false)
+  const [loansError, setLoansError] = useState('')
+  const [loanQuery, setLoanQuery] = useState('')
+  const [debouncedLoanQuery, setDebouncedLoanQuery] = useState('')
+  const [loanStatusFilter, setLoanStatusFilter] = useState<'Todos' | LoanStatus>('Todos')
+  const [loanClassRoomFilter, setLoanClassRoomFilter] = useState('Todas')
+  const [returningLoanId, setReturningLoanId] = useState<string | null>(null)
 
   // Estado real da API para Alunos e Turmas (Épico 2 — Onda 1)
   const [classRooms, setClassRooms] = useState<ClassRoom[]>([])
@@ -125,6 +146,14 @@ export function AdminCatalogPage() {
     }, 250)
     return () => window.clearTimeout(timer)
   }, [studentQuery])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedLoanQuery(loanQuery.trim())
+      setLoansPage(1)
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [loanQuery])
 
   const loadSummary = useCallback(async () => {
     if (!can('admin:panel')) return
@@ -216,6 +245,64 @@ export function AdminCatalogPage() {
   useEffect(() => {
     void loadAlunos()
   }, [loadAlunos])
+
+  const loadAdminLoans = useCallback(async () => {
+    if (!can('admin:panel')) return
+    setLoansLoading(true)
+    setLoansError('')
+    try {
+      const response = await listAdminLoans({
+        page: loansPage,
+        pageSize: 12,
+        search: debouncedLoanQuery || undefined,
+        status: loanStatusFilter !== 'Todos' ? loanStatusFilter : undefined,
+        classRoomId: loanClassRoomFilter !== 'Todas' ? loanClassRoomFilter : undefined,
+      })
+      setAdminLoans(response.results)
+      setLoansTotal(response.count)
+      setLoansTotalPages(Math.max(1, response.total_pages))
+    } catch (err) {
+      setLoansError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível carregar os empréstimos da biblioteca.',
+      )
+    } finally {
+      setLoansLoading(false)
+    }
+  }, [can, debouncedLoanQuery, loanClassRoomFilter, loanStatusFilter, loansPage])
+
+  useEffect(() => {
+    if (activeTab === 'loans') {
+      void loadAdminLoans()
+    }
+  }, [activeTab, loadAdminLoans])
+
+  const loadBookModalLoans = useCallback(async (bookId: string) => {
+    setBookLoansLoading(true)
+    setBookLoansError('')
+    try {
+      const response = await listAdminLoans({ bookId, pageSize: 20 })
+      setBookLoans(response.results)
+    } catch (err) {
+      setBookLoansError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível carregar os empréstimos desta obra.',
+      )
+    } finally {
+      setBookLoansLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (loansBook) {
+      void loadBookModalLoans(loansBook.id)
+    } else {
+      setBookLoans([])
+      setBookLoansError('')
+    }
+  }, [loadBookModalLoans, loansBook])
 
   const totalBooks = summary?.totalBooks ?? booksTotal
   const activeLoansTotal = summary?.activeLoans ?? 0
@@ -368,7 +455,31 @@ export function AdminCatalogPage() {
     }
   }
 
-  const loansForBook = loansBook ? schoolLoans.filter((l) => l.bookId === loansBook.id) : []
+  const handleAdminReturnLoan = async (loan: LoanRecord) => {
+    setReturningLoanId(loan.id)
+    try {
+      await returnLoan(loan.id)
+      notify({
+        title: 'Devolução registrada',
+        description: `"${loan.book.title}" (${loan.user.name}) devolvida ao acervo.`,
+        variant: 'success',
+      })
+      await Promise.all([
+        loadSummary(),
+        loadBooks(),
+        activeTab === 'loans' ? loadAdminLoans() : Promise.resolve(),
+        loansBook ? loadBookModalLoans(loansBook.id) : Promise.resolve(),
+      ])
+    } catch (err) {
+      notify({
+        title: 'Erro ao registrar devolução',
+        description:
+          err instanceof ApiError ? err.message : 'Não foi possível concluir a devolução.',
+      })
+    } finally {
+      setReturningLoanId(null)
+    }
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-8 sm:px-6 sm:py-10 lg:px-10">
@@ -477,6 +588,25 @@ export function AdminCatalogPage() {
             Alunos
             <span className="rounded-full bg-default px-2 py-0.5 text-[11px] font-bold tabular-nums text-foreground">
               {studentsTotal}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'loans'}
+            onClick={() => setActiveTab('loans')}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-focus',
+              activeTab === 'loans'
+                ? 'bg-surface text-foreground shadow-sm'
+                : 'text-muted hover:text-foreground',
+            )}
+          >
+            <BookOpen className="h-4 w-4" />
+            Empréstimos
+            <span className="rounded-full bg-default px-2 py-0.5 text-[11px] font-bold tabular-nums text-foreground">
+              {activeLoansTotal + overdueTotal}
             </span>
           </button>
         </div>
@@ -706,7 +836,7 @@ export function AdminCatalogPage() {
             </div>
           )}
         </div>
-      ) : (
+      ) : activeTab === 'students' ? (
         <div className="mt-4 rounded-lg border border-border bg-surface">
           <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 sm:max-w-sm">
@@ -791,10 +921,6 @@ export function AdminCatalogPage() {
                 </thead>
                 <tbody className="divide-y divide-separator">
                   {students.map((student) => {
-                    const activeLoansCount = schoolLoans.filter(
-                      (loan) =>
-                        loan.enrollmentId === student.enrollmentId && loan.status !== 'devolvido',
-                    ).length
                     const isToggling = togglingStudentId === student.id
 
                     return (
@@ -824,13 +950,20 @@ export function AdminCatalogPage() {
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5 tabular-nums text-foreground">
-                          {activeLoansCount > 0 ? (
-                            <span className="font-semibold text-brilliant-azure-700">
-                              {activeLoansCount} {activeLoansCount === 1 ? 'ativo' : 'ativos'}
-                            </span>
-                          ) : (
-                            <span className="text-muted">Nenhum</span>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLoanQuery(student.enrollmentId)
+                              setLoanStatusFilter('Todos')
+                              setLoanClassRoomFilter('Todas')
+                              setLoansPage(1)
+                              setActiveTab('loans')
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-secondary px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-default"
+                          >
+                            <BookOpen className="h-3.5 w-3.5 text-brilliant-azure-600" />
+                            Ver histórico
+                          </button>
                         </td>
                         <td className="px-4 py-3.5">
                           <span
@@ -908,6 +1041,210 @@ export function AdminCatalogPage() {
                   type="button"
                   disabled={studentsPage >= studentsTotalPages || studentsLoading}
                   onClick={() => setStudentsPage((p) => Math.min(studentsTotalPages, p + 1))}
+                  className="inline-flex items-center gap-1 rounded-field border border-border bg-surface-secondary px-3 py-1.5 font-semibold text-foreground hover:bg-default disabled:opacity-45"
+                >
+                  Próxima
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="mt-4 rounded-lg border border-border bg-surface">
+          <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative flex-1 lg:max-w-sm">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+              <input
+                type="search"
+                value={loanQuery}
+                onChange={(e) => setLoanQuery(e.target.value)}
+                placeholder="Buscar por aluno, matrícula ou obra..."
+                aria-label="Pesquisar empréstimos da biblioteca"
+                className="h-10 w-full rounded-field border border-border bg-background pl-10 pr-3.5 text-sm text-foreground focus-visible:outline-focus"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                value={loanStatusFilter}
+                onChange={(e) => {
+                  setLoanStatusFilter(e.target.value as 'Todos' | LoanStatus)
+                  setLoansPage(1)
+                }}
+                aria-label="Filtrar empréstimos por status"
+                className="h-10 rounded-field border border-border bg-background px-3 text-sm leading-normal text-foreground focus-visible:outline-focus"
+              >
+                <option value="Todos">Todos os status</option>
+                <option value="ativo">Ativos</option>
+                <option value="atrasado">Atrasados</option>
+                <option value="devolvido">Devolvidos</option>
+              </select>
+
+              <select
+                value={loanClassRoomFilter}
+                onChange={(e) => {
+                  setLoanClassRoomFilter(e.target.value)
+                  setLoansPage(1)
+                }}
+                aria-label="Filtrar empréstimos por turma"
+                className="h-10 rounded-field border border-border bg-background px-3 text-sm leading-normal text-foreground focus-visible:outline-focus"
+              >
+                <option value="Todas">Todas as turmas</option>
+                {classRooms.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} ({item.shift})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            {loansError ? (
+              <div className="flex flex-col items-center gap-3 p-10 text-center">
+                <AlertCircle className="h-6 w-6 text-watermelon-600" />
+                <p className="text-sm font-medium text-foreground">{loansError}</p>
+                <button
+                  type="button"
+                  onClick={() => void loadAdminLoans()}
+                  className="inline-flex items-center gap-1.5 rounded-field border border-border bg-surface-secondary px-4 py-1.5 text-xs font-semibold text-foreground hover:bg-default"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Tentar novamente
+                </button>
+              </div>
+            ) : loansLoading ? (
+              <div className="flex items-center justify-center gap-2.5 p-10 text-sm text-muted">
+                <Loader2 className="h-4 w-4 animate-spin text-brilliant-azure-600" />
+                Carregando empréstimos...
+              </div>
+            ) : adminLoans.length === 0 ? (
+              <div className="p-10 text-center">
+                <p className="text-sm font-medium text-foreground">
+                  Nenhum empréstimo encontrado com os filtros atuais.
+                </p>
+                {(loanQuery || loanStatusFilter !== 'Todos' || loanClassRoomFilter !== 'Todas') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoanQuery('')
+                      setLoanStatusFilter('Todos')
+                      setLoanClassRoomFilter('Todas')
+                      setLoansPage(1)
+                    }}
+                    className="mt-3 rounded-field border border-border bg-surface-secondary px-4 py-1.5 text-xs font-semibold text-foreground hover:bg-default"
+                  >
+                    Limpar filtros
+                  </button>
+                )}
+              </div>
+            ) : (
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-border bg-surface-secondary text-xs uppercase tracking-wider text-muted">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Obra</th>
+                    <th className="px-4 py-3 font-semibold">Estudante</th>
+                    <th className="px-4 py-3 font-semibold">Retirada / Prazo</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 text-right font-semibold">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-separator">
+                  {adminLoans.map((loan) => {
+                    const isReturning = returningLoanId === loan.id
+                    return (
+                      <tr key={loan.id} className="hover:bg-surface-secondary/50">
+                        <td className="px-4 py-3.5">
+                          <div className="min-w-0 max-w-[240px]">
+                            <p className="truncate font-bold text-foreground">{loan.book.title}</p>
+                            <p className="truncate text-xs text-muted">{loan.book.author}</p>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="min-w-0 max-w-[220px]">
+                            <p className="truncate font-semibold text-foreground">{loan.user.name}</p>
+                            <p className="truncate text-xs text-muted">
+                              <span className="whitespace-nowrap">Matrícula {loan.user.enrollmentId}</span>
+                              {loan.user.classRoomName ? ` • ${loan.user.classRoomName}` : ''}
+                            </p>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-xs text-muted">
+                          <p>Retirado: {formatDateBR(loan.borrowedAt)}</p>
+                          <p className="font-semibold text-foreground">
+                            {loan.status === 'devolvido'
+                              ? `Devolvido: ${formatDateBR(loan.returnedAt || loan.dueAt)}`
+                              : `Prazo: ${formatDateBR(loan.dueAt)}`}
+                          </p>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <span
+                            className={cn(
+                              'inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+                              loan.status === 'ativo'
+                                ? 'bg-light-green/70 text-shadow-grey'
+                                : loan.status === 'atrasado'
+                                  ? 'bg-watermelon text-white'
+                                  : 'bg-default text-foreground',
+                            )}
+                          >
+                            {loan.statusDisplay}
+                          </span>
+                          {loan.renewals > 0 && (
+                            <span className="ml-1.5 text-[11px] text-muted">
+                              ({loan.renewals}x renov.)
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 text-right">
+                          {loan.status !== 'devolvido' ? (
+                            <button
+                              type="button"
+                              disabled={isReturning}
+                              onClick={() => void handleAdminReturnLoan(loan)}
+                              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface-secondary px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-default disabled:opacity-50"
+                            >
+                              {isReturning ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              )}
+                              Registrar devolução
+                            </button>
+                          ) : (
+                            <span className="text-xs text-muted">Encerrado</span>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {loansTotalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted">
+              <span>
+                Página <strong className="text-foreground">{loansPage}</strong> de{' '}
+                <strong className="text-foreground">{loansTotalPages}</strong> • {loansTotal}{' '}
+                empréstimo(s)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={loansPage <= 1 || loansLoading}
+                  onClick={() => setLoansPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 rounded-field border border-border bg-surface-secondary px-3 py-1.5 font-semibold text-foreground hover:bg-default disabled:opacity-45"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Anterior
+                </button>
+                <button
+                  type="button"
+                  disabled={loansPage >= loansTotalPages || loansLoading}
+                  onClick={() => setLoansPage((p) => Math.min(loansTotalPages, p + 1))}
                   className="inline-flex items-center gap-1 rounded-field border border-border bg-surface-secondary px-3 py-1.5 font-semibold text-foreground hover:bg-default disabled:opacity-45"
                 >
                   Próxima
@@ -1054,47 +1391,75 @@ export function AdminCatalogPage() {
               </button>
             </div>
 
-            <div className="mt-4 space-y-2.5">
-              {loansForBook.length === 0 ? (
+            <div className="mt-4 max-h-[55vh] space-y-2.5 overflow-y-auto pr-1">
+              {bookLoansError ? (
+                <p className="rounded-md border border-watermelon-300 bg-watermelon-50 p-4 text-center text-xs font-medium text-watermelon-800">
+                  {bookLoansError}
+                </p>
+              ) : bookLoansLoading ? (
+                <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted">
+                  <Loader2 className="h-4 w-4 animate-spin text-brilliant-azure-600" />
+                  Carregando empréstimos da obra...
+                </div>
+              ) : bookLoans.length === 0 ? (
                 <p className="rounded-md border border-dashed border-border p-5 text-center text-sm text-muted">
                   Nenhum empréstimo registrado para esta obra.
                 </p>
               ) : (
-                loansForBook.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-secondary px-4 py-3"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-foreground">{item.studentName}</p>
-                      <p className="text-xs text-muted">
-                        <span className="whitespace-nowrap">Matrícula {item.enrollmentId}</span> •{' '}
-                        {item.gradeClass}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <span
-                        className={cn(
-                          'inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold',
-                          item.status === 'ativo'
-                            ? 'bg-light-green/70 text-shadow-grey'
-                            : item.status === 'atrasado'
-                              ? 'bg-watermelon text-white'
-                              : 'bg-default text-foreground',
+                bookLoans.map((item) => {
+                  const isReturning = returningLoanId === item.id
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface-secondary px-4 py-3"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">{item.user.name}</p>
+                        <p className="text-xs text-muted">
+                          <span className="whitespace-nowrap">
+                            Matrícula {item.user.enrollmentId}
+                          </span>
+                          {item.user.classRoomName ? ` • ${item.user.classRoomName}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <span
+                            className={cn(
+                              'inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+                              item.status === 'ativo'
+                                ? 'bg-light-green/70 text-shadow-grey'
+                                : item.status === 'atrasado'
+                                  ? 'bg-watermelon text-white'
+                                  : 'bg-default text-foreground',
+                            )}
+                          >
+                            {item.statusDisplay}
+                          </span>
+                          <p className="mt-1 text-[11px] text-muted">
+                            Prazo: {formatDateBR(item.dueAt)}
+                          </p>
+                        </div>
+
+                        {item.status !== 'devolvido' && (
+                          <button
+                            type="button"
+                            disabled={isReturning}
+                            onClick={() => void handleAdminReturnLoan(item)}
+                            className="inline-flex items-center gap-1 rounded-field border border-border bg-surface px-2.5 py-1.5 text-xs font-semibold text-foreground hover:bg-default disabled:opacity-50"
+                          >
+                            {isReturning ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            )}
+                            Devolver
+                          </button>
                         )}
-                      >
-                        {item.status === 'ativo'
-                          ? 'Ativo'
-                          : item.status === 'atrasado'
-                            ? 'Atrasado'
-                            : 'Devolvido'}
-                      </span>
-                      <p className="mt-1 text-[11px] text-muted">
-                        Prazo: {formatDateBR(item.dueAt)}
-                      </p>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  )
+                })
               )}
             </div>
           </>

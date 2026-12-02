@@ -255,3 +255,88 @@ export async function apiRequest<T>(
 
   return payload as T
 }
+
+function parseContentDispositionFilename(headerValue: string | null): string | null {
+  if (!headerValue) return null
+
+  const utf8Match = /filename\*\s*=\s*(?:UTF-8''|utf-8'')([^;\n]+)/i.exec(headerValue)
+  if (utf8Match && utf8Match[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim().replace(/^["']|["']$/g, ''))
+    } catch {
+      return utf8Match[1].trim().replace(/^["']|["']$/g, '')
+    }
+  }
+
+  const basicMatch = /filename\s*=\s*"([^"]+)"|filename\s*=\s*([^;\n]+)/i.exec(headerValue)
+  const rawName = (basicMatch?.[1] || basicMatch?.[2] || '').trim()
+  return rawName ? rawName.replace(/^["']|["']$/g, '') : null
+}
+
+export async function apiFetchBinary(
+  path: string,
+  options: { signal?: AbortSignal; retryOn401?: boolean } = {},
+): Promise<{ response: Response; contentType: string; filename: string | null }> {
+  const { signal, retryOn401 = true } = options
+
+  const headers = new Headers()
+  headers.set('Accept-Language', 'pt-br')
+  const token = getAccessToken()
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  let response: Response
+  try {
+    response = await fetch(buildUrl(path), {
+      method: 'GET',
+      headers,
+      signal,
+    })
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err
+    }
+    throw new ApiError(
+      'Não foi possível conectar à API do Arandu. Verifique se o servidor Django está ativo.',
+      0,
+    )
+  }
+
+  if (response.status === 401 && retryOn401 && getRefreshToken()) {
+    const newAccess = await tryRefreshAccessToken()
+    if (newAccess) {
+      return apiFetchBinary(path, {
+        signal,
+        retryOn401: false,
+      })
+    }
+  }
+
+  if (!response.ok) {
+    const payload = await parseJsonSafely(response)
+    const defaultMessage =
+      response.status === 401
+        ? 'Sessão inválida ou expirada. Faça login novamente.'
+        : response.status === 403
+          ? 'Você não tem permissão para acessar este arquivo digital.'
+          : response.status === 404
+            ? 'Arquivo digital não encontrado no acervo.'
+            : 'Não foi possível carregar o arquivo digital.'
+
+    const { message, fieldErrors } = parseErrorPayload(payload, defaultMessage)
+
+    if (response.status === 401) {
+      clearAuthTokens()
+      unauthorizedListener?.(message)
+    }
+
+    throw new ApiError(message, response.status, fieldErrors)
+  }
+
+  return {
+    response,
+    contentType: response.headers.get('content-type') || 'application/octet-stream',
+    filename: parseContentDispositionFilename(response.headers.get('content-disposition')),
+  }
+}

@@ -25,18 +25,28 @@ import {
   listBookReviews,
   submitBookReview,
 } from '@/services/acervoService'
+import {
+  createLoan,
+  downloadProtectedBook,
+  renewLoan,
+  returnLoan,
+} from '@/services/emprestimoService'
 import type { Book, BookReview } from '@/types/arandu'
 
 export function BookDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { notify } = useApp()
+  const { notify, refreshUser } = useApp()
 
   const [book, setBook] = useState<Book | null>(null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState('')
   const [readerOpen, setReaderOpen] = useState(false)
+  const [borrowing, setBorrowing] = useState(false)
+  const [returning, setReturning] = useState(false)
+  const [renewing, setRenewing] = useState(false)
+  const [downloading, setDownloading] = useState(false)
 
   // Avaliações reais (/api/livros/<uuid>/avaliacoes/)
   const [reviews, setReviews] = useState<BookReview[]>([])
@@ -125,6 +135,101 @@ export function BookDetailPage() {
     } finally {
       setSubmittingReview(false)
       setReviewsLoading(false)
+    }
+  }
+
+  const handleDownload = async () => {
+    if (!book || downloading) return
+    setDownloading(true)
+    try {
+      const { filename } = await downloadProtectedBook(book.id, book.fileName)
+      notify({
+        title: `Download iniciado (${book.format})`,
+        description: `Arquivo "${filename}" salvo pelo navegador.`,
+        variant: 'success',
+      })
+      getCatalogBook(book.id)
+        .then(setBook)
+        .catch(() => {
+          // atualização visual de contador não bloqueia o download
+        })
+    } catch (err) {
+      notify({
+        title: 'Não foi possível baixar a obra',
+        description:
+          err instanceof ApiError ? err.message : 'Verifique sua conexão e tente novamente.',
+      })
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  const handleBorrow = async () => {
+    if (!book || borrowing) return
+    setBorrowing(true)
+    try {
+      const created = await createLoan(book.id)
+      notify({
+        title: 'Empréstimo confirmado!',
+        description: `Leitura de "${book.title}" liberada até ${formatDateBR(created.dueAt)}.`,
+        variant: 'success',
+      })
+      const [freshBook] = await Promise.all([getCatalogBook(book.id), refreshUser()])
+      setBook(freshBook)
+    } catch (err) {
+      notify({
+        title: 'Não foi possível solicitar o empréstimo',
+        description:
+          err instanceof ApiError ? err.message : 'Tente novamente em alguns instantes.',
+      })
+    } finally {
+      setBorrowing(false)
+    }
+  }
+
+  const handleReturn = async () => {
+    if (!book?.myLoan || returning) return
+    setReturning(true)
+    try {
+      await returnLoan(book.myLoan.id)
+      notify({
+        title: 'Obra devolvida ao acervo',
+        description: `"${book.title}" marcada como devolvida e exemplar liberado.`,
+        variant: 'success',
+      })
+      const [freshBook] = await Promise.all([getCatalogBook(book.id), refreshUser()])
+      setBook(freshBook)
+    } catch (err) {
+      notify({
+        title: 'Erro ao registrar devolução',
+        description:
+          err instanceof ApiError ? err.message : 'Não foi possível concluir a devolução.',
+      })
+    } finally {
+      setReturning(false)
+    }
+  }
+
+  const handleRenew = async () => {
+    if (!book?.myLoan || renewing) return
+    setRenewing(true)
+    try {
+      const updated = await renewLoan(book.myLoan.id)
+      notify({
+        title: 'Empréstimo renovado',
+        description: `Novo prazo: ${formatDateBR(updated.dueAt)} (${updated.renewals}/${updated.maxRenewals} renovações).`,
+        variant: 'success',
+      })
+      const [freshBook] = await Promise.all([getCatalogBook(book.id), refreshUser()])
+      setBook(freshBook)
+    } catch (err) {
+      notify({
+        title: 'Não foi possível renovar o prazo',
+        description:
+          err instanceof ApiError ? err.message : 'Tente novamente em alguns instantes.',
+      })
+    } finally {
+      setRenewing(false)
     }
   }
 
@@ -231,18 +336,20 @@ export function BookDetailPage() {
                   <div className="flex shrink-0 flex-wrap gap-2">
                     <button
                       type="button"
-                      disabled={!book.hasFile}
-                      onClick={() =>
-                        notify({
-                          title: 'Endpoint de download em breve',
-                          description:
-                            'O download protegido autenticado (/download/) será conectado na próxima etapa.',
-                        })
-                      }
+                      disabled={!book.hasFile || downloading}
+                      onClick={() => void handleDownload()}
                       className="inline-flex items-center justify-center gap-2 rounded-field bg-shadow-grey px-5 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-accent hover:text-accent-foreground focus-visible:outline-focus disabled:opacity-50"
                     >
-                      <Download className="h-4 w-4" />
-                      {book.hasFile ? `Baixar ${book.format}` : 'Arquivo não anexado'}
+                      {downloading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Download className="h-4 w-4" />
+                      )}
+                      {downloading
+                        ? 'Baixando...'
+                        : book.hasFile
+                          ? `Baixar ${book.format}`
+                          : 'Arquivo não anexado'}
                     </button>
 
                     {book.canRead && (
@@ -292,21 +399,32 @@ export function BookDetailPage() {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={!isAvailable}
-                  onClick={() =>
-                    notify({
-                      title: 'Empréstimos ACID em breve',
-                      description:
-                        'O fluxo real de empréstimo (/api/emprestimos/) entra na próxima etapa (Épico 4).',
-                    })
-                  }
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-field bg-shadow-grey px-5 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-accent hover:text-accent-foreground focus-visible:outline-focus disabled:opacity-50"
-                >
-                  <BookOpen className="h-4 w-4" />
-                  Solicitar Empréstimo Temporário
-                </button>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  {book.canRead && (
+                    <button
+                      type="button"
+                      onClick={() => setReaderOpen(true)}
+                      className="inline-flex items-center justify-center gap-2 rounded-field border border-border bg-surface-secondary px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-default"
+                    >
+                      <BookOpen className="h-4 w-4" />
+                      Ler online
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={!isAvailable || borrowing}
+                    onClick={() => void handleBorrow()}
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-field bg-shadow-grey px-5 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-accent hover:text-accent-foreground focus-visible:outline-focus disabled:opacity-50"
+                  >
+                    {borrowing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <BookOpen className="h-4 w-4" />
+                    )}
+                    {borrowing ? 'Solicitando...' : 'Solicitar Empréstimo Temporário'}
+                  </button>
+                </div>
               </div>
             ) : (
               <div>
@@ -332,6 +450,11 @@ export function BookDetailPage() {
                       <CalendarClock className="h-3.5 w-3.5" />
                       Prazo:{' '}
                       <strong className="text-foreground">{formatDateBR(activeLoan.dueAt)}</strong>
+                      {activeLoan.renewals > 0 && (
+                        <span className="text-muted">
+                          • {activeLoan.renewals}/2 renovação(ões)
+                        </span>
+                      )}
                     </span>
                   </div>
 
@@ -353,18 +476,35 @@ export function BookDetailPage() {
                     <BookOpen className="h-4 w-4" />
                     Ler no navegador
                   </button>
+
+                  {activeLoan.status === 'ativo' && activeLoan.renewals < 2 && (
+                    <button
+                      type="button"
+                      disabled={renewing || returning}
+                      onClick={() => void handleRenew()}
+                      className="inline-flex items-center gap-2 rounded-field border border-border bg-surface-secondary px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-default disabled:opacity-50"
+                    >
+                      {renewing ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <CalendarClock className="h-4 w-4" />
+                      )}
+                      {renewing ? 'Renovando...' : 'Renovar prazo'}
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    onClick={() =>
-                      notify({
-                        title: 'Devolução ACID em breve',
-                        description: 'A devolução via API entra junto com o Épico 4.',
-                      })
-                    }
-                    className="inline-flex items-center gap-2 rounded-field border border-border bg-surface-secondary px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-default"
+                    disabled={returning || renewing}
+                    onClick={() => void handleReturn()}
+                    className="inline-flex items-center gap-2 rounded-field border border-border bg-surface-secondary px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-default disabled:opacity-50"
                   >
-                    <RotateCcw className="h-4 w-4" />
-                    Devolver agora
+                    {returning ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RotateCcw className="h-4 w-4" />
+                    )}
+                    {returning ? 'Devolvendo...' : 'Devolver agora'}
                   </button>
                 </div>
               </div>

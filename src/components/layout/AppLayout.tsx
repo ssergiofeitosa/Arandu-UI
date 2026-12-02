@@ -11,7 +11,7 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
-  const { user, isAuthenticated, role, can, loans, logout } = useApp()
+  const { user, isAuthenticated, role, can, logout } = useApp()
   const location = useLocation()
   const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -20,10 +20,9 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
     setMobileOpen(false)
   }, [location.pathname])
 
-  const activeLoansCount =
-    user?.loanSummary !== undefined
-      ? user.loanSummary.ativos + user.loanSummary.atrasados
-      : loans.filter((l) => l.status === 'ativo' || l.status === 'atrasado').length
+  const activeLoansCount = user?.loanSummary
+    ? user.loanSummary.ativos + user.loanSummary.atrasados
+    : 0
   const displayName = user?.name || (role === 'teacher' ? 'Bibliotecário' : 'Estudante')
 
   const handleLogout = () => {

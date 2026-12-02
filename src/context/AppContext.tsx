@@ -1,10 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import {
-  INITIAL_BOOKS,
-  INITIAL_LOANS,
-  INITIAL_SCHOOL_LOANS,
-  INITIAL_STUDENTS,
-} from '@/data/mockData'
+import { INITIAL_BOOKS, INITIAL_STUDENTS } from '@/data/mockData'
 import { hasPermission } from '@/lib/rbac'
 import { addDaysIso } from '@/lib/utils'
 import {
@@ -65,8 +60,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     Boolean(getAccessToken() || getRefreshToken()),
   )
   const [books, setBooks] = useState<Book[]>(INITIAL_BOOKS)
-  const [loans, setLoans] = useState<Loan[]>(INITIAL_LOANS)
-  const [schoolLoans, setSchoolLoans] = useState<SchoolLoan[]>(INITIAL_SCHOOL_LOANS)
+  const [loans, setLoans] = useState<Loan[]>([])
+  const [schoolLoans, setSchoolLoans] = useState<SchoolLoan[]>([])
   const [students, setStudents] = useState<Student[]>(INITIAL_STUDENTS)
   const [toasts, setToasts] = useState<ToastItem[]>([])
 

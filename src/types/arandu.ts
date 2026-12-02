@@ -128,6 +128,56 @@ export interface Book {
 
 export type LoanStatus = 'ativo' | 'atrasado' | 'devolvido'
 
+export interface LoanBookSummary {
+  id: string
+  title: string
+  author: string
+  categoryName: string
+  format: BookFormat
+  accessMode: BookAccessMode
+  coverUrl?: string
+  fallbackTone: FallbackTone
+  quantityAvailable: number
+  quantityTotal: number
+}
+
+export interface LoanUserSummary {
+  id: string
+  name: string
+  email: string
+  enrollmentId: string
+  classRoomName: string | null
+}
+
+export interface LoanRecord {
+  id: string
+  bookId: string
+  book: LoanBookSummary
+  userId: string
+  user: LoanUserSummary
+  borrowedAt: string
+  dueAt: string
+  returnedAt: string | null
+  status: LoanStatus
+  statusDisplay: string
+  renewals: number
+  maxRenewals: number
+  canRenew: boolean
+  daysLeft: number
+  isOverdue: boolean
+  canRead: boolean
+  canDownload: boolean
+  notes: string | null
+}
+
+export interface ReaderBookRef {
+  id: string
+  title: string
+  author: string
+  accessMode: BookAccessMode
+  format: BookFormat
+}
+
 export interface Loan {
   id: string
   bookId: string
