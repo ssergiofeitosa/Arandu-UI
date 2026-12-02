@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { BookOpen, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Search } from 'lucide-react'
 import { useApp } from '@/context/AppContext'
 import { cn } from '@/lib/utils'
 import type { BookAccessMode } from '@/types/arandu'
 
-interface FeaturedBook {
+export interface FeaturedBook {
   id: string
   title: string
   author: string
@@ -14,10 +14,9 @@ interface FeaturedBook {
   accessMode: BookAccessMode
   year: number
   coverUrl: string
-  excerpt: string
 }
 
-const FEATURED_BOOKS: FeaturedBook[] = [
+export const FEATURED_BOOKS: FeaturedBook[] = [
   {
     id: 'dom-casmurro',
     title: 'Dom Casmurro',
@@ -27,7 +26,6 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     accessMode: 'public_domain',
     year: 1899,
     coverUrl: '/covers/dom-casmurro.jpg',
-    excerpt: 'Memórias de Bentinho e o enigma de Capitu em edição aberta para estudo.',
   },
   {
     id: 'quarto-de-despejo',
@@ -38,7 +36,6 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     accessMode: 'temporary_loan',
     year: 1960,
     coverUrl: '/covers/quarto-de-despejo.jpg',
-    excerpt: 'Diário real da favela do Canindé e repertório essencial para redação.',
   },
   {
     id: 'vidas-secas',
@@ -49,7 +46,6 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     accessMode: 'temporary_loan',
     year: 1938,
     coverUrl: '/covers/vidas-secas.jpg',
-    excerpt: 'A travessia de Fabiano, Sinhá Vitória e Baleia pelo sertão nordestino.',
   },
   {
     id: 'capitaes-da-areia',
@@ -60,7 +56,6 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     accessMode: 'temporary_loan',
     year: 1937,
     coverUrl: '/covers/capitaes-da-areia.jpg',
-    excerpt: 'Histórias de amizade e resistência juvenil nas ruas de Salvador.',
   },
   {
     id: 'o-cortico',
@@ -71,303 +66,200 @@ const FEATURED_BOOKS: FeaturedBook[] = [
     accessMode: 'public_domain',
     year: 1890,
     coverUrl: '/covers/o-cortico.jpg',
-    excerpt: 'Retrato naturalista do Rio de Janeiro urbano no final do século XIX.',
   },
 ]
-
-function getCircularOffset(index: number, activeIndex: number, total: number): number {
-  let diff = index - activeIndex
-  if (diff > total / 2) diff -= total
-  if (diff < -total / 2) diff += total
-  return diff
-}
 
 export function Hero() {
   const { isAuthenticated } = useApp()
   const navigate = useNavigate()
-  const [activeIndex, setActiveIndex] = useState(0)
-  const [isPaused, setIsPaused] = useState(false)
-  const [isHovered, setIsHovered] = useState(false)
-  const [isFocused, setIsFocused] = useState(false)
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false)
-  const pointerStartXRef = useRef<number | null>(null)
+  const [filter, setFilter] = useState('')
+  const [activeId, setActiveId] = useState(FEATURED_BOOKS[0].id)
 
-  const total = FEATURED_BOOKS.length
-  const activeBook = FEATURED_BOOKS[activeIndex]
+  const filteredBooks = useMemo(() => {
+    const q = filter.trim().toLowerCase()
+    if (!q) return FEATURED_BOOKS
+    return FEATURED_BOOKS.filter(
+      (book) =>
+        book.title.toLowerCase().includes(q) || book.author.toLowerCase().includes(q),
+    )
+  }, [filter])
 
-  const goPrev = useCallback(() => {
-    setActiveIndex((prev) => (prev === 0 ? total - 1 : prev - 1))
-  }, [total])
-
-  const goNext = useCallback(() => {
-    setActiveIndex((prev) => (prev === total - 1 ? 0 : prev + 1))
-  }, [total])
+  const activeBook =
+    filteredBooks.find((book) => book.id === activeId) ?? filteredBooks[0] ?? FEATURED_BOOKS[0]
 
   const openBookOrLogin = (bookId: string) => {
     navigate(isAuthenticated ? `/livros/${bookId}` : '/login')
   }
 
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    setPrefersReducedMotion(mediaQuery.matches)
-    const onChange = (event: MediaQueryListEvent) => setPrefersReducedMotion(event.matches)
-    mediaQuery.addEventListener('change', onChange)
-    return () => mediaQuery.removeEventListener('change', onChange)
-  }, [])
-
-  useEffect(() => {
-    if (isPaused || isHovered || isFocused || prefersReducedMotion) return
-    const timer = window.setInterval(goNext, 5500)
-    return () => window.clearInterval(timer)
-  }, [goNext, isFocused, isHovered, isPaused, prefersReducedMotion])
-
   return (
-    <section id="inicio" className="relative overflow-hidden bg-background text-foreground">
-      <div className="mx-auto max-w-7xl px-5 pb-12 pt-7 sm:px-6 sm:pb-14 sm:pt-9 lg:px-10 lg:pb-16 lg:pt-11">
-        <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-10">
-          {/* Coluna esquerda: texto + KPIs */}
-          <div className="min-w-0 lg:col-span-6 lg:pt-2">
-            <h1 className="max-w-xl text-[clamp(2rem,4.3vw,3.4rem)] font-bold leading-[1.08] tracking-[-0.03em] text-foreground">
-              Leitura gratuita e acessível para cada estudante da escola pública.
+    <section id="inicio" className="bg-background text-foreground">
+      <div className="mx-auto flex min-h-[calc(100dvh-65px)] max-w-[1440px] items-center px-5 py-10 sm:px-8 lg:px-16 lg:py-12">
+        <div className="grid w-full items-center gap-10 lg:grid-cols-12 lg:gap-12">
+          {/* Coluna esquerda (1-5): Tese e ações primárias */}
+          <div className="min-w-0 lg:col-span-5">
+            <h1 className="max-w-[16ch] text-[clamp(2.5rem,4.3vw,4rem)] font-bold leading-[1.02] tracking-[-0.04em] text-foreground [overflow-wrap:break-word]">
+              Livros da escola no seu bolso.
             </h1>
 
-            <p className="mt-4 max-w-lg text-base leading-relaxed text-muted sm:text-lg">
-              Empreste clássicos da literatura brasileira, apostilas e cadernos de revisão para o
-              ENEM em PDF e EPUB — direto no celular ou no computador da escola.
+            <p className="mt-5 max-w-[38ch] text-[clamp(1.0625rem,1.25vw,1.25rem)] leading-[1.5] text-[var(--color-ink-2)]">
+              Clássicos gratuitos para alunos do Colégio Estadual Paulo José de Oliveira.
             </p>
 
-            <dl className="mt-8 grid grid-cols-2 gap-5 border-t border-separator pt-6 sm:grid-cols-4">
-              <div>
-                <dt className="text-xs font-medium text-muted">Obras digitais</dt>
-                <dd className="mt-1 text-2xl font-bold tracking-tight text-foreground">+420</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-muted">Para estudantes</dt>
-                <dd className="mt-1 text-2xl font-bold tracking-tight text-foreground">100%</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-muted">Leitura offline</dt>
-                <dd className="mt-1 whitespace-nowrap text-2xl font-bold tracking-tight text-foreground">
-                  PDF &amp; EPUB
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-muted">Leitura flexível</dt>
-                <dd className="mt-1 whitespace-nowrap text-2xl font-bold tracking-tight text-foreground">
-                  Online &amp; App
-                </dd>
-              </div>
-            </dl>
+            <div className="mt-7 flex flex-wrap items-center gap-3">
+              <Link
+                to={isAuthenticated ? '/catalogo' : '/login'}
+                className="inline-flex min-h-[48px] items-center justify-center whitespace-nowrap rounded-field border border-foreground bg-foreground px-6 text-base font-semibold text-background transition-colors duration-200 hover:bg-[var(--color-ink-2)] active:translate-y-px focus-visible:outline-focus"
+              >
+                Entrar com matrícula
+              </Link>
+              <a
+                href="#estante"
+                className="inline-flex min-h-[48px] items-center justify-center whitespace-nowrap rounded-field border border-border bg-surface-secondary px-5 text-base font-semibold text-foreground transition-colors duration-200 hover:bg-surface-tertiary active:translate-y-px focus-visible:outline-focus"
+              >
+                Ver estante
+              </a>
+            </div>
           </div>
 
-          {/* Coluna direita: Carrossel Coverflow de Destaques */}
-          <div className="min-w-0 lg:col-span-6">
-            <div
-              role="region"
-              aria-roledescription="carousel"
-              aria-label="Destaques do acervo"
-              tabIndex={0}
-              onMouseEnter={() => setIsHovered(true)}
-              onMouseLeave={() => setIsHovered(false)}
-              onFocus={() => setIsFocused(true)}
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                  setIsFocused(false)
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowLeft') {
-                  e.preventDefault()
-                  goPrev()
-                } else if (e.key === 'ArrowRight') {
-                  e.preventDefault()
-                  goNext()
-                }
-              }}
-              className="rounded-xl border border-border bg-surface-secondary p-5 focus-visible:outline-focus sm:p-6"
-            >
-              {/* Cabeçalho do carrossel */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <BookOpen className="h-4 w-4 text-brilliant-azure-600" aria-hidden="true" />
-                  <span className="text-sm font-semibold text-foreground">
-                    Destaques do acervo
-                  </span>
-                </div>
-
-                <span className="text-xs font-semibold tabular-nums text-muted">
-                  {String(activeIndex + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-                </span>
+          {/* Coluna direita (6-12): Índice vivo em linha + capa em destaque */}
+          <div className="min-w-0 lg:col-span-7">
+            <div>
+              <label htmlFor="hero-shelf-filter" className="block text-sm font-semibold text-foreground">
+                Filtrar acervo em destaque
+              </label>
+              <div className="relative mt-2">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                  aria-hidden="true"
+                />
+                <input
+                  id="hero-shelf-filter"
+                  type="search"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                  placeholder="Dom Casmurro, Carolina Maria de Jesus, PDF"
+                  className="h-12 w-full rounded-field border border-muted bg-background pl-10 pr-4 text-base text-foreground placeholder:text-muted focus-visible:outline-focus"
+                />
               </div>
+            </div>
 
-              {/* Palco coverflow circular com swipe horizontal */}
-              <div
-                onPointerDown={(e) => {
-                  pointerStartXRef.current = e.clientX
-                }}
-                onPointerUp={(e) => {
-                  if (pointerStartXRef.current === null) return
-                  const delta = e.clientX - pointerStartXRef.current
-                  pointerStartXRef.current = null
-                  if (Math.abs(delta) >= 36) {
-                    if (delta < 0) goNext()
-                    else goPrev()
-                  }
-                }}
-                onPointerCancel={() => {
-                  pointerStartXRef.current = null
-                }}
-                className="relative mt-4 flex h-[250px] touch-pan-y select-none items-center justify-center overflow-hidden sm:h-[280px]"
-              >
-                {FEATURED_BOOKS.map((book, idx) => {
-                  const offset = getCircularOffset(idx, activeIndex, total)
-                  const isCenter = offset === 0
+            <div className="mt-6 grid items-start gap-6 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
+              {/* Capa ativa em destaque */}
+              <figure className="m-0">
+                <button
+                  type="button"
+                  onClick={() => openBookOrLogin(activeBook.id)}
+                  aria-label={`Abrir ${activeBook.title}`}
+                  className="group block w-full max-w-[220px] rounded-lg text-left transition-transform duration-150 active:translate-y-px focus-visible:outline-focus"
+                >
+                  <div className="aspect-[2/3] w-full overflow-hidden rounded-lg bg-surface-secondary outline outline-1 -outline-offset-1 outline-border">
+                    <img
+                      src={activeBook.coverUrl}
+                      alt={`Capa de ${activeBook.title}`}
+                      width={400}
+                      height={600}
+                      fetchPriority="high"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                </button>
 
-                  let transformClass = 'translate-x-0 scale-100 rotate-0 opacity-100 z-30'
-                  if (offset === -1) {
-                    transformClass =
-                      '-translate-x-[58%] sm:-translate-x-[66%] scale-[0.82] -rotate-3 opacity-80 hover:opacity-95 z-20'
-                  } else if (offset === 1) {
-                    transformClass =
-                      'translate-x-[58%] sm:translate-x-[66%] scale-[0.82] rotate-3 opacity-80 hover:opacity-95 z-20'
-                  } else if (offset <= -2) {
-                    transformClass =
-                      'hidden sm:block -translate-x-[112%] scale-[0.66] -rotate-6 opacity-35 z-10'
-                  } else if (offset >= 2) {
-                    transformClass =
-                      'hidden sm:block translate-x-[112%] scale-[0.66] rotate-6 opacity-35 z-10'
-                  }
-
-                  return (
-                    <button
-                      key={book.id}
-                      type="button"
-                      onClick={() => {
-                        if (isCenter) {
-                          openBookOrLogin(book.id)
-                        } else {
-                          setActiveIndex(idx)
-                        }
-                      }}
-                      aria-label={
-                        isCenter ? `Abrir ${book.title}` : `Selecionar ${book.title}`
-                      }
-                      aria-current={isCenter ? 'true' : undefined}
-                      className={cn(
-                        'group absolute aspect-[2/3] w-[148px] overflow-hidden rounded-md border bg-surface transition-all duration-500 ease-out focus-visible:outline-focus motion-reduce:transition-none sm:w-[168px]',
-                        isCenter
-                          ? 'border-shadow-grey/40 shadow-[0_22px_38px_-14px_rgba(45,42,50,0.42),0_8px_16px_-8px_rgba(45,42,50,0.22)] hover:-translate-y-1'
-                          : 'border-border shadow-md',
-                        transformClass,
-                      )}
-                    >
-                      <img
-                        src={book.coverUrl}
-                        alt={`Capa de ${book.title}`}
-                        draggable={false}
-                        className="h-full w-full object-cover"
-                      />
-                      {/* Efeito sutil de lombada física na capa ativa */}
-                      {isCenter && (
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-black/25 via-white/20 to-transparent"
-                        />
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
-
-              {/* Informações editoriais da obra ativa */}
-              <div className="mt-3 text-center">
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <span className="rounded-xs border border-border bg-surface px-2 py-0.5 text-[11px] font-bold text-foreground">
-                    {activeBook.format}
-                  </span>
+                <figcaption className="mt-3 space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openBookOrLogin(activeBook.id)}
+                    className="block text-left text-base font-bold leading-snug text-foreground transition-colors hover:text-accent focus-visible:outline-focus"
+                  >
+                    {activeBook.title}
+                  </button>
+                  <p className="text-sm text-[var(--color-ink-2)]">
+                    {activeBook.author}, {activeBook.year}
+                  </p>
                   <span
                     className={cn(
-                      'rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+                      'inline-flex items-center rounded-full px-3 py-1 text-[13px] font-semibold',
                       activeBook.accessMode === 'public_domain'
-                        ? 'bg-light-green/70 text-shadow-grey'
-                        : 'bg-brilliant-azure-50 text-brilliant-azure-800',
+                        ? 'bg-accent-soft text-accent-soft-ink'
+                        : 'border border-border text-muted',
                     )}
                   >
                     {activeBook.accessMode === 'public_domain' ? 'Domínio público' : 'Leitor web'}
                   </span>
-                  <span className="text-xs font-medium text-muted">{activeBook.category}</span>
-                </div>
+                </figcaption>
+              </figure>
 
-                <button
-                  type="button"
-                  onClick={() => openBookOrLogin(activeBook.id)}
-                  className="mt-2 inline-block text-xl font-bold tracking-tight text-foreground transition-colors hover:text-brilliant-azure-700 focus-visible:outline-focus sm:text-2xl"
-                >
-                  {activeBook.title}
-                </button>
-                <p className="text-sm font-medium text-muted">
-                  {activeBook.author} • {activeBook.year}
-                </p>
-                <p className="mx-auto mt-1.5 line-clamp-2 max-w-md text-xs leading-relaxed text-muted">
-                  {activeBook.excerpt}
-                </p>
-              </div>
-
-              {/* Controles inferiores: pílulas de progresso + pause/play + setas */}
-              <div className="mt-5 flex items-center justify-between gap-3 border-t border-separator pt-4">
-                <div
-                  role="group"
-                  aria-label="Indicadores dos destaques"
-                  className="flex items-center gap-1"
-                >
-                  {FEATURED_BOOKS.map((book, idx) => {
-                    const active = idx === activeIndex
-                    return (
+              {/* Lista pautada ao estilo Ink */}
+              <div className="min-w-0">
+                <div className="border-t border-foreground">
+                  {filteredBooks.length === 0 ? (
+                    <div className="border-b border-border py-6">
+                      <p className="text-sm text-[var(--color-ink-2)]">
+                        Nenhuma obra encontrada para essa busca.
+                      </p>
                       <button
-                        key={book.id}
                         type="button"
-                        onClick={() => setActiveIndex(idx)}
-                        aria-label={`Ir para ${book.title}`}
-                        aria-pressed={active}
-                        className="inline-flex h-6 items-center px-1 focus-visible:outline-focus"
+                        onClick={() => setFilter('')}
+                        className="mt-2 text-sm font-semibold text-foreground underline underline-offset-4 transition-colors hover:text-accent focus-visible:outline-focus"
                       >
-                        <span
-                          className={cn(
-                            'block h-2 rounded-full transition-all duration-300',
-                            active ? 'w-7 bg-shadow-grey' : 'w-2 bg-border hover:bg-muted',
-                          )}
-                        />
+                        Limpar filtro
                       </button>
-                    )
-                  })}
+                    </div>
+                  ) : (
+                    filteredBooks.map((book) => {
+                      const isActive = book.id === activeBook.id
+                      const isOpen = book.accessMode === 'public_domain'
+
+                      return (
+                        <div key={book.id} className="border-b border-border">
+                          <button
+                            type="button"
+                            onClick={() => setActiveId(book.id)}
+                            aria-pressed={isActive}
+                            className={cn(
+                              'flex min-h-[52px] w-full items-center justify-between gap-3 px-2 py-2.5 text-left transition-colors duration-150 focus-visible:outline-focus',
+                              isActive ? 'bg-surface-secondary' : 'hover:bg-surface-secondary',
+                            )}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-base font-semibold text-foreground">
+                                {book.title}
+                              </span>
+                              <span className="block truncate text-sm text-muted">
+                                {book.author}, {book.year}
+                              </span>
+                            </span>
+
+                            <span className="flex shrink-0 items-center gap-2">
+                              <span className="font-mono text-[13px] text-muted">{book.format}</span>
+                              <span
+                                className={cn(
+                                  'inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-semibold',
+                                  isOpen
+                                    ? 'bg-accent-soft text-accent-soft-ink'
+                                    : 'border border-border text-muted',
+                                )}
+                              >
+                                {isOpen ? 'Livre' : 'Web'}
+                              </span>
+                            </span>
+                          </button>
+                        </div>
+                      )
+                    })
+                  )}
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
-                    onClick={() => setIsPaused((prev) => !prev)}
-                    aria-label={isPaused ? 'Retomar rotação automática' : 'Pausar rotação automática'}
-                    aria-pressed={isPaused}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors duration-150 hover:bg-default focus-visible:outline-focus"
+                    onClick={() => openBookOrLogin(activeBook.id)}
+                    className="whitespace-nowrap text-sm font-semibold text-foreground underline underline-offset-4 transition-colors hover:text-accent active:translate-y-px focus-visible:outline-focus"
                   >
-                    {isPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+                    Abrir {activeBook.title}
                   </button>
-                  <button
-                    type="button"
-                    onClick={goPrev}
-                    aria-label="Livro anterior"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors duration-150 hover:bg-default focus-visible:outline-focus"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={goNext}
-                    aria-label="Próximo livro"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface text-foreground transition-colors duration-150 hover:bg-default focus-visible:outline-focus"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
+                  <span className="text-sm text-muted">
+                    {filteredBooks.length} de {FEATURED_BOOKS.length} em destaque
+                  </span>
                 </div>
               </div>
             </div>

@@ -1,0 +1,29 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "page",
+  "shape": "index-first",
+  "theme": "ink",
+  "axes": "light/grotesk-sans/chromatic-teal",
+  "hero": "Stage",
+  "nav": "edge-aligned",
+  "footer": "letter close",
+  "imagery": "user covers 5",
+  "entry": "words",
+  "photos": [],
+  "fingerprint": "stage+rail+rows",
+  "sections": [
+   "Hero (Stage + live ruled shelf)",
+   "Estante (Rail)",
+   "Como ler (Rows)",
+   "Footer (Letter close)"
+  ],
+  "signature": "live ruled shelf + cover stage",
+  "waived": [
+   "22"
+  ],
+  "prompt": "Internal digital book lending library for a Brazilian public state high school",
+  "date": "2026-12-02"
+ }
+]

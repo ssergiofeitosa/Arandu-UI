@@ -35,19 +35,29 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      {/* Header fixo compartilhado */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-4 px-5 sm:px-6 lg:px-10">
+    <div className="flex min-h-[100dvh] flex-col bg-background text-foreground">
+      <a
+        href="#conteudo-principal"
+        className="absolute left-4 -top-24 z-[500] rounded-field bg-foreground px-4 py-2 text-sm font-semibold text-background focus-visible:top-4 focus-visible:outline-focus"
+      >
+        Ir para o conteúdo
+      </a>
+
+      {/* Header fixo em papel sólido alinhado ao grid de 1440px */}
+      <header className="sticky top-0 z-[300] border-b border-border bg-background">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-6 px-5 sm:px-8 lg:px-16">
           <Link
             to="/"
             onClick={() => setMobileOpen(false)}
+            aria-label="Arandu, página inicial"
             className="inline-flex shrink-0 items-center rounded-sm focus-visible:outline-focus"
           >
             <img
               src="/arandu.svg"
-              alt="Arandu · Saber Digital"
-              className="h-[30px] w-auto select-none md:h-[36px]"
+              alt="Arandu"
+              width={118}
+              height={36}
+              className="h-[30px] w-auto select-none md:h-[34px]"
             />
           </Link>
 
@@ -57,14 +67,14 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
               <>
                 <Link
                   to="/login"
-                  className="text-sm font-medium text-muted transition-colors duration-150 hover:text-foreground"
+                  className="whitespace-nowrap text-sm font-semibold text-[var(--color-ink-2)] transition-colors duration-150 hover:text-accent focus-visible:outline-focus"
                 >
                   Acervo
                 </Link>
                 {!hideFooter && (
                   <a
                     href="#rodape"
-                    className="text-sm font-medium text-muted transition-colors duration-150 hover:text-foreground"
+                    className="whitespace-nowrap text-sm font-semibold text-[var(--color-ink-2)] transition-colors duration-150 hover:text-accent focus-visible:outline-focus"
                   >
                     Sobre a escola
                   </a>
@@ -72,13 +82,15 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
               </>
             )}
 
-            {isAuthenticated && can('loans:self') && (
+            {isAuthenticated && role === 'student' && (
               <>
                 <Link
                   to="/catalogo"
                   className={cn(
-                    'text-sm font-medium transition-colors duration-150 hover:text-foreground',
-                    location.pathname === '/catalogo' ? 'font-semibold text-foreground' : 'text-muted',
+                    'whitespace-nowrap text-sm font-semibold transition-colors duration-150 hover:text-accent focus-visible:outline-focus',
+                    location.pathname === '/catalogo'
+                      ? 'text-foreground underline underline-offset-4'
+                      : 'text-[var(--color-ink-2)]',
                   )}
                 >
                   Catálogo
@@ -86,15 +98,15 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
                 <Link
                   to="/meus-emprestimos"
                   className={cn(
-                    'inline-flex items-center gap-2 text-sm font-medium transition-colors duration-150 hover:text-foreground',
+                    'inline-flex items-center gap-2 whitespace-nowrap text-sm font-semibold transition-colors duration-150 hover:text-accent focus-visible:outline-focus',
                     location.pathname === '/meus-emprestimos'
-                      ? 'font-semibold text-foreground'
-                      : 'text-muted',
+                      ? 'text-foreground underline underline-offset-4'
+                      : 'text-[var(--color-ink-2)]',
                   )}
                 >
                   Meus Empréstimos
                   {activeLoansCount > 0 && (
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-light-green/70 px-1.5 text-[11px] font-bold tabular-nums text-shadow-grey">
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-soft px-1.5 font-mono text-xs font-semibold tabular-nums text-accent-soft-ink">
                       {activeLoansCount}
                     </span>
                   )}
@@ -107,8 +119,10 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
                 <Link
                   to="/catalogo"
                   className={cn(
-                    'text-sm font-medium transition-colors duration-150 hover:text-foreground',
-                    location.pathname === '/catalogo' ? 'font-semibold text-foreground' : 'text-muted',
+                    'whitespace-nowrap text-sm font-semibold transition-colors duration-150 hover:text-accent focus-visible:outline-focus',
+                    location.pathname === '/catalogo'
+                      ? 'text-foreground underline underline-offset-4'
+                      : 'text-[var(--color-ink-2)]',
                   )}
                 >
                   Catálogo
@@ -116,10 +130,10 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
                 <Link
                   to="/admin-acervo"
                   className={cn(
-                    'text-sm font-medium transition-colors duration-150 hover:text-foreground',
+                    'whitespace-nowrap text-sm font-semibold transition-colors duration-150 hover:text-accent focus-visible:outline-focus',
                     location.pathname === '/admin-acervo'
-                      ? 'font-semibold text-foreground'
-                      : 'text-muted',
+                      ? 'text-foreground underline underline-offset-4'
+                      : 'text-[var(--color-ink-2)]',
                   )}
                 >
                   Painel do Acervo
@@ -133,20 +147,20 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
             {!isAuthenticated ? (
               <Link
                 to="/login"
-                className="rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground transition-colors duration-150 hover:bg-default focus-visible:outline-focus"
+                className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-field border border-border bg-surface-secondary px-4 text-sm font-semibold text-foreground transition-colors duration-150 hover:bg-surface-tertiary active:translate-y-px focus-visible:outline-focus"
               >
                 Entrar
               </Link>
             ) : role === 'student' ? (
               <>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-foreground">
-                  <UserCheck className="h-3.5 w-3.5 text-light-green-700" aria-hidden="true" />
+                  <UserCheck className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
                   {displayName}
                 </span>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium text-muted transition-colors hover:bg-default hover:text-foreground"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-field px-3 text-xs font-semibold text-muted transition-colors hover:bg-surface-tertiary hover:text-foreground active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 focus-visible:outline-focus"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   Sair
@@ -154,14 +168,14 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
               </>
             ) : (
               <>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-light-green/40 px-3 py-1.5 text-xs font-semibold text-shadow-grey">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent-soft-ink">
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                   {displayName}
                 </span>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium text-muted transition-colors hover:bg-default hover:text-foreground"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-field px-3 text-xs font-semibold text-muted transition-colors hover:bg-surface-tertiary hover:text-foreground active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 focus-visible:outline-focus"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   Sair
@@ -176,9 +190,13 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'Fechar menu' : 'Abrir menu'}
             aria-expanded={mobileOpen}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface text-foreground md:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-field border border-border bg-surface text-foreground transition-colors hover:bg-surface-secondary active:translate-y-px focus-visible:outline-focus md:hidden"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileOpen ? (
+              <X className="h-5 w-5" aria-hidden="true" />
+            ) : (
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            )}
           </button>
         </div>
 
@@ -191,14 +209,14 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
                   <Link
                     to="/login"
                     onClick={() => setMobileOpen(false)}
-                    className="rounded-md px-3 py-2 text-sm font-medium hover:bg-surface-secondary"
+                    className="rounded-field px-3 py-2.5 text-sm font-semibold hover:bg-surface-secondary"
                   >
                     Acervo
                   </Link>
                   <Link
                     to="/login"
                     onClick={() => setMobileOpen(false)}
-                    className="mt-1 rounded-md bg-shadow-grey px-4 py-2.5 text-center text-sm font-semibold text-white"
+                    className="mt-1 inline-flex min-h-[44px] items-center justify-center rounded-field bg-foreground px-4 text-center text-sm font-semibold text-background"
                   >
                     Entrar
                   </Link>
@@ -208,26 +226,26 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
                   <Link
                     to="/catalogo"
                     onClick={() => setMobileOpen(false)}
-                    className="rounded-md px-3 py-2 text-sm font-medium hover:bg-surface-secondary"
+                    className="rounded-field px-3 py-2.5 text-sm font-semibold hover:bg-surface-secondary"
                   >
                     Catálogo
                   </Link>
                   <Link
                     to="/meus-emprestimos"
                     onClick={() => setMobileOpen(false)}
-                    className="flex items-center justify-between rounded-md px-3 py-2 text-sm font-medium hover:bg-surface-secondary"
+                    className="flex items-center justify-between rounded-field px-3 py-2.5 text-sm font-semibold hover:bg-surface-secondary"
                   >
                     <span>Meus Empréstimos</span>
-                    <span className="rounded-full bg-light-green/70 px-2 py-0.5 text-xs font-bold text-shadow-grey">
+                    <span className="rounded-full bg-accent-soft px-2 py-0.5 font-mono text-xs font-semibold text-accent-soft-ink">
                       {activeLoansCount}
                     </span>
                   </Link>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="mt-1 flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm font-medium"
+                    className="mt-1 flex min-h-[44px] items-center gap-2 rounded-field border border-border bg-surface px-3 text-sm font-semibold"
                   >
-                    <LogOut className="h-4 w-4" />
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
                     Sair ({displayName})
                   </button>
                 </>
@@ -236,23 +254,23 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
                   <Link
                     to="/catalogo"
                     onClick={() => setMobileOpen(false)}
-                    className="rounded-md px-3 py-2 text-sm font-medium hover:bg-surface-secondary"
+                    className="rounded-field px-3 py-2.5 text-sm font-semibold hover:bg-surface-secondary"
                   >
                     Catálogo
                   </Link>
                   <Link
                     to="/admin-acervo"
                     onClick={() => setMobileOpen(false)}
-                    className="rounded-md px-3 py-2 text-sm font-medium hover:bg-surface-secondary"
+                    className="rounded-field px-3 py-2.5 text-sm font-semibold hover:bg-surface-secondary"
                   >
                     Painel do Acervo
                   </Link>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm font-medium"
+                    className="flex min-h-[44px] items-center gap-2 rounded-field border border-border bg-surface px-3 text-sm font-semibold"
                   >
-                    <LogOut className="h-4 w-4" />
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
                     Sair
                   </button>
                 </>
@@ -262,40 +280,57 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
         )}
       </header>
 
-      <main className="flex-1">{children}</main>
+      <main id="conteudo-principal" className="flex-1">
+        {children}
+      </main>
 
       {!hideFooter && (
-        <footer id="rodape" className="border-t border-border bg-surface-secondary pb-16 sm:pb-8">
-          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-5 pt-8 sm:flex-row sm:items-center sm:px-6 lg:px-10">
-            <div className="flex flex-col gap-1.5">
+        <footer id="rodape" className="border-t border-foreground bg-surface-secondary pb-20 pt-10 sm:pb-12">
+          <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-6 px-5 sm:flex-row sm:items-end sm:px-8 lg:px-16">
+            <div className="flex flex-col gap-2">
               <img
                 src="/arandu.svg"
-                alt="Arandu · Saber Digital"
+                alt="Arandu"
+                width={86}
+                height={26}
                 className="h-[26px] w-fit select-none"
               />
-              <p className="text-xs text-muted">
-                {SCHOOL_NAME} • Biblioteca Digital Escolar
+              <p className="text-sm font-semibold text-foreground">{SCHOOL_NAME}</p>
+              <p className="text-sm text-muted">
+                Biblioteca digital interna para leitura gratuita de obras em domínio público e
+                empréstimo temporário no navegador.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-muted">
-              <Link to={isAuthenticated ? '/catalogo' : '/login'} className="hover:text-foreground">
+            <div className="flex flex-wrap items-center gap-6 text-sm font-normal text-foreground">
+              <Link
+                to={isAuthenticated ? '/catalogo' : '/login'}
+                className="whitespace-nowrap font-normal underline underline-offset-4 transition-colors hover:text-accent focus-visible:outline-focus"
+              >
                 Catálogo
               </Link>
               {!isAuthenticated ? (
-                <Link to="/login" className="hover:text-foreground">
+                <Link
+                  to="/login"
+                  className="whitespace-nowrap font-normal underline underline-offset-4 transition-colors hover:text-accent focus-visible:outline-focus"
+                >
                   Entrar
                 </Link>
               ) : role === 'student' ? (
-                <Link to="/meus-emprestimos" className="hover:text-foreground">
+                <Link
+                  to="/meus-emprestimos"
+                  className="whitespace-nowrap font-normal underline underline-offset-4 transition-colors hover:text-accent focus-visible:outline-focus"
+                >
                   Meus Empréstimos
                 </Link>
               ) : (
-                <Link to="/admin-acervo" className="hover:text-foreground">
+                <Link
+                  to="/admin-acervo"
+                  className="whitespace-nowrap font-normal underline underline-offset-4 transition-colors hover:text-accent focus-visible:outline-focus"
+                >
                   Painel do Acervo
                 </Link>
               )}
-              <span>Empréstimos gratuitos em PDF e EPUB</span>
             </div>
           </div>
         </footer>
