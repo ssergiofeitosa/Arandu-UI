@@ -1,0 +1,63 @@
+name: Deploy Frontend para S3 (arandu-site)
+
+on:
+  push:
+    branches:
+      - main
+  release:
+    types:
+      - published
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar build de produção (Vite)
+        run: npm run build
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+
+      - name: Autenticar na AWS (us-east-2)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-2' }}
+
+      - name: Enviar assets com hash para o S3 (cache longo)
+        run: |
+          BUCKET="${{ vars.S3_FRONTEND_BUCKET || 'arandu-site' }}"
+          aws s3 sync dist/assets "s3://${BUCKET}/assets" \
+            --delete \
+            --cache-control "public,max-age=31536000,immutable"
+
+      - name: Enviar index.html e arquivos raiz para o S3
+        run: |
+          BUCKET="${{ vars.S3_FRONTEND_BUCKET || 'arandu-site' }}"
+          aws s3 sync dist "s3://${BUCKET}" \
+            --delete \
+            --exclude "assets/*" \
+            --cache-control "public,max-age=0,must-revalidate"
+
+      - name: Sincronizar S3 -> Nginx da EC2 via SSM (quando EC2_INSTANCE_ID estiver definido)
+        if: ${{ vars.EC2_INSTANCE_ID != '' }}
+        run: |
+          BUCKET="${{ vars.S3_FRONTEND_BUCKET || 'arandu-site' }}"
+          aws ssm send-command \
+            --instance-ids "${{ vars.EC2_INSTANCE_ID }}" \
+            --document-name "AWS-RunShellScript" \
+            --comment "Atualiza frontend Arandu a partir de s3://${BUCKET}" \
+            --parameters "commands=[\"mkdir -p /srv/arandu/frontend\",\"aws s3 sync s3://${BUCKET} /srv/arandu/frontend --delete\"]"
