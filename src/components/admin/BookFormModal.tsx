@@ -228,10 +228,10 @@ export function BookFormModal({
       open={open}
       onClose={onClose}
       labelledBy="modal-book-title"
-      maxWidthClass="max-w-3xl"
-      className="p-5 sm:p-6"
+      maxWidthClass="max-w-4xl"
+      className="flex max-h-[90vh] flex-col overflow-hidden p-0"
     >
-      <div className="flex items-start justify-between gap-4 border-b border-separator pb-4">
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-separator px-5 py-4 sm:px-6">
         <div>
           <h2 id="modal-book-title" className="text-xl font-bold text-foreground">
             {editingBook ? 'Editar obra do acervo' : 'Publicar novo livro digital'}
@@ -251,7 +251,8 @@ export function BookFormModal({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
         <div className="grid gap-5 md:grid-cols-12">
           <div className="space-y-3.5 md:col-span-8">
             <div>
@@ -556,13 +557,14 @@ export function BookFormModal({
           </div>
         </div>
 
-        {error && (
-          <p role="alert" className="rounded-md bg-watermelon-50 px-3 py-2 text-xs font-semibold text-watermelon-700">
-            {error}
-          </p>
-        )}
+          {error && (
+            <p role="alert" className="rounded-md bg-watermelon-50 px-3 py-2 text-xs font-semibold text-watermelon-700">
+              {error}
+            </p>
+          )}
+        </div>
 
-        <div className="flex justify-end gap-2 border-t border-separator pt-4">
+        <div className="flex shrink-0 justify-end gap-2 border-t border-separator bg-surface px-5 py-4 sm:px-6">
           <button
             type="button"
             disabled={submitting}

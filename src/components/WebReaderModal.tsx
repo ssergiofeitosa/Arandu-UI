@@ -246,8 +246,8 @@ export function WebReaderModal({ open, onClose, book }: WebReaderModalProps) {
       open={open}
       onClose={onClose}
       labelledBy="web-reader-title"
-      maxWidthClass="max-w-5xl"
-      className={cn('flex max-h-[92dvh] flex-col overflow-hidden p-0 transition-colors', themeStyle.surface)}
+      maxWidthClass="max-w-[96vw]"
+      className={cn('flex h-[92dvh] max-h-[94dvh] flex-col overflow-hidden p-0 transition-colors sm:h-[94dvh]', themeStyle.surface)}
     >
       {/* Cabeçalho do leitor */}
       <div
@@ -348,7 +348,7 @@ export function WebReaderModal({ open, onClose, book }: WebReaderModalProps) {
       <div
         ref={stageRef}
         className={cn(
-          'relative flex-1 overflow-auto px-4 py-6 sm:px-8',
+          'relative min-h-0 flex-1 overflow-auto px-4 py-6 sm:px-8',
           themeStyle.stage,
         )}
       >
@@ -384,7 +384,7 @@ export function WebReaderModal({ open, onClose, book }: WebReaderModalProps) {
                 onContextMenu={(e) => e.preventDefault()}
                 aria-label={`Página ${page} de ${totalPages} de ${book.title}`}
                 className={cn(
-                  'block max-w-full rounded-xs bg-white select-none',
+                  'block rounded-xs bg-white select-none',
                   theme === 'dark' && 'brightness-90 contrast-105',
                 )}
               />
