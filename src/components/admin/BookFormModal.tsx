@@ -1,10 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { FileUp, ImagePlus, Loader2, Plus, UploadCloud, X } from 'lucide-react'
+import { AlertTriangle, BookOpen, Check, ExternalLink, FileUp, ImagePlus, Loader2, Plus, Search, UploadCloud, X } from 'lucide-react'
 import { BookCover } from '@/components/BookCover'
 import { DialogModal } from '@/components/ui/DialogModal'
 import { cn, formatFileSize } from '@/lib/utils'
 import { ApiError } from '@/services/api'
-import type { SaveAdminBookInput } from '@/services/acervoService'
+import {
+  lookupBookByIsbn,
+  searchPublicDomainBooks,
+  type IsbnBookMetadata,
+  type PublicDomainBookResult,
+  type SaveAdminBookInput,
+} from '@/services/acervoService'
 import type { Book, BookAccessMode, BookFormat, CatalogCategory } from '@/types/arandu'
 
 interface BookFormModalProps {
@@ -14,6 +20,33 @@ interface BookFormModalProps {
   categories: CatalogCategory[]
   onCreateCategory: (name: string) => Promise<CatalogCategory>
   onSave: (payload: SaveAdminBookInput, editingId?: string) => Promise<void>
+}
+
+const CLASSIC_BRAZILIAN_AUTHORS = [
+  'Machado de Assis',
+  'José de Alencar',
+  'Aluísio Azevedo',
+  'Castro Alves',
+  'Bernardo Guimarães',
+  'Joaquim Manuel de Macedo',
+  'Lima Barreto',
+] as const
+
+function isValidIsbnFormat(raw: string): boolean {
+  const code = raw.replace(/[-\s]/g, '').toUpperCase()
+  if (code.length === 10 && /^\d{9}[\dX]$/.test(code)) {
+    const sum = code
+      .split('')
+      .reduce((acc, ch, idx) => acc + (10 - idx) * (ch === 'X' ? 10 : Number(ch)), 0)
+    return sum % 11 === 0
+  }
+  if (code.length === 13 && /^(978|979)\d{10}$/.test(code)) {
+    const sum = code
+      .split('')
+      .reduce((acc, ch, idx) => acc + Number(ch) * (idx % 2 === 0 ? 1 : 3), 0)
+    return sum % 10 === 0
+  }
+  return false
 }
 
 export function BookFormModal({
@@ -26,6 +59,7 @@ export function BookFormModal({
 }: BookFormModalProps) {
   const [title, setTitle] = useState('')
   const [authorsText, setAuthorsText] = useState('')
+  const [publisherName, setPublisherName] = useState('')
   const [isbn, setIsbn] = useState('')
   const [year, setYear] = useState(String(new Date().getFullYear()))
   const [quantityTotal, setQuantityTotal] = useState('3')
@@ -51,6 +85,22 @@ export function BookFormModal({
   const [creatingCategory, setCreatingCategory] = useState(false)
   const [categoryError, setCategoryError] = useState('')
 
+  // Busca externa opcional (Internet Archive)
+  const [showExternalSearch, setShowExternalSearch] = useState(false)
+  const [externalQuery, setExternalQuery] = useState('')
+  const [externalLoading, setExternalLoading] = useState(false)
+  const [externalError, setExternalError] = useState('')
+  const [externalResults, setExternalResults] = useState<PublicDomainBookResult[]>([])
+  const [externalSearched, setExternalSearched] = useState(false)
+  const [selectedExternalBook, setSelectedExternalBook] = useState<PublicDomainBookResult | null>(null)
+  const [externalFileUrl, setExternalFileUrl] = useState<string | null>(null)
+  const [externalCoverUrl, setExternalCoverUrl] = useState<string | null>(null)
+
+  // Consulta de metadados por ISBN (Google Books)
+  const [isbnLoading, setIsbnLoading] = useState(false)
+  const [isbnError, setIsbnError] = useState('')
+  const [isbnResult, setIsbnResult] = useState<IsbnBookMetadata | null>(null)
+
   const blobUrlRef = useRef<string | null>(null)
 
   const revokeBlobCover = () => {
@@ -74,11 +124,23 @@ export function BookFormModal({
     setShowNewCategory(false)
     setNewCategoryName('')
     setCategoryError('')
+    setShowExternalSearch(false)
+    setExternalQuery('')
+    setExternalError('')
+    setExternalResults([])
+    setExternalSearched(false)
+    setSelectedExternalBook(null)
+    setExternalFileUrl(null)
+    setExternalCoverUrl(null)
+    setIsbnLoading(false)
+    setIsbnError('')
+    setIsbnResult(null)
     setError('')
 
     if (editingBook) {
       setTitle(editingBook.title)
       setAuthorsText(editingBook.author === 'Autor não informado' ? '' : editingBook.author)
+      setPublisherName(editingBook.publisherName || '')
       setIsbn(editingBook.isbn || '')
       setYear(String(editingBook.year))
       setQuantityTotal(String(editingBook.quantityTotal ?? 1))
@@ -97,6 +159,7 @@ export function BookFormModal({
     } else {
       setTitle('')
       setAuthorsText('')
+      setPublisherName('')
       setIsbn('')
       setYear(String(new Date().getFullYear()))
       setQuantityTotal('3')
@@ -131,6 +194,7 @@ export function BookFormModal({
     }
 
     setDigitalFile(file)
+    setExternalFileUrl(null)
     setFormat(isEpub ? 'EPUB' : 'PDF')
     setFileName(file.name)
     setFileSize(formatFileSize(file.size))
@@ -144,7 +208,122 @@ export function BookFormModal({
     const nextUrl = URL.createObjectURL(file)
     blobUrlRef.current = nextUrl
     setCoverFile(file)
+    setExternalCoverUrl(null)
     setCoverPreviewUrl(nextUrl)
+  }
+
+  const handleExternalSearch = async (overrideQuery?: string) => {
+    const term = (overrideQuery ?? externalQuery).trim()
+    if (overrideQuery !== undefined) {
+      setExternalQuery(overrideQuery)
+    }
+    if (term.length < 2) {
+      setExternalError('Informe pelo menos 2 caracteres para buscar por título ou autor.')
+      return
+    }
+    setExternalError('')
+    setExternalLoading(true)
+    setExternalSearched(true)
+    try {
+      const { results } = await searchPublicDomainBooks(term)
+      setExternalResults(results)
+    } catch (err) {
+      setExternalResults([])
+      setExternalError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível consultar o Internet Archive agora.',
+      )
+    } finally {
+      setExternalLoading(false)
+    }
+  }
+
+  const handleSelectExternalBook = (item: PublicDomainBookResult) => {
+    revokeBlobCover()
+    setTitle(item.title)
+    if (item.authorsText) {
+      setAuthorsText(item.authorsText)
+    }
+    if (item.year) {
+      setYear(String(item.year))
+    }
+    if (item.synopsis) {
+      setSynopsis(item.synopsis)
+    }
+    setDigitalFile(null)
+    setCoverFile(null)
+    setExternalFileUrl(item.fileUrl)
+    setExternalCoverUrl(item.coverUrl || null)
+    setFormat('PDF')
+    setFileName(`${item.identifier}.pdf (Internet Archive)`)
+    setFileSize(item.fileSizeText)
+    setCoverPreviewUrl(item.coverUrl || undefined)
+    setSelectedExternalBook(item)
+    setShowExternalSearch(false)
+    setError('')
+  }
+
+  const handleIsbnLookup = async () => {
+    const trimmed = isbn.trim()
+    if (!trimmed) {
+      setIsbnError('Informe um ISBN-10 ou ISBN-13 para consultar.')
+      return
+    }
+    if (!isValidIsbnFormat(trimmed)) {
+      setIsbnError('ISBN inválido. Verifique os dígitos (ISBN-10 ou ISBN-13).')
+      return
+    }
+    setIsbnError('')
+    setIsbnLoading(true)
+    setIsbnResult(null)
+    try {
+      const metadata = await lookupBookByIsbn(trimmed)
+      setIsbnResult(metadata)
+    } catch (err) {
+      setIsbnError(
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível consultar o Google Books por ISBN agora.',
+      )
+    } finally {
+      setIsbnLoading(false)
+    }
+  }
+
+  const hasFilledMetadataFields = Boolean(
+    title.trim() || authorsText.trim() || publisherName.trim() || synopsis.trim(),
+  )
+
+  const handleApplyIsbnMetadata = (overwriteExisting: boolean) => {
+    if (!isbnResult) return
+    setIsbn(isbnResult.isbn)
+    if (isbnResult.title && (overwriteExisting || !title.trim())) {
+      setTitle(isbnResult.title)
+    }
+    if (isbnResult.authorsText && (overwriteExisting || !authorsText.trim())) {
+      setAuthorsText(isbnResult.authorsText)
+    }
+    if (isbnResult.publisherName && (overwriteExisting || !publisherName.trim())) {
+      setPublisherName(isbnResult.publisherName)
+    }
+    if (isbnResult.year) {
+      const currentDefaultYear = String(new Date().getFullYear())
+      if (overwriteExisting || !year.trim() || year === currentDefaultYear) {
+        setYear(String(isbnResult.year))
+      }
+    }
+    if (isbnResult.synopsis && (overwriteExisting || !synopsis.trim())) {
+      setSynopsis(isbnResult.synopsis)
+    }
+    if (isbnResult.coverUrl && (overwriteExisting || (!coverFile && !coverPreviewUrl))) {
+      revokeBlobCover()
+      setCoverFile(null)
+      setExternalCoverUrl(isbnResult.coverUrl)
+      setCoverPreviewUrl(isbnResult.coverUrl)
+    }
+    setIsbnResult(null)
+    setError('')
   }
 
   const handleQuickCreateCategory = async () => {
@@ -201,6 +380,7 @@ export function BookFormModal({
         {
           title: title.trim(),
           authorsText: authorsText.trim(),
+          publisherName: publisherName.trim(),
           categoryId,
           isbn: isbn.trim() || undefined,
           year: resolvedYear,
@@ -210,6 +390,8 @@ export function BookFormModal({
           quantityTotal: resolvedQty,
           digitalFile,
           coverFile,
+          externalFileUrl,
+          externalCoverUrl,
         },
         editingBook?.id,
       )
@@ -258,6 +440,218 @@ export function BookFormModal({
 
       <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+        {!editingBook && (
+          <div className="rounded-md border border-border bg-surface-secondary p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-brilliant-azure-600" />
+                <div>
+                  <p className="text-xs font-semibold text-foreground">
+                    Pesquisar clássico brasileiro no Internet Archive (opcional)
+                  </p>
+                  <p className="text-[11px] text-muted">
+                    Preenche metadados e PDF para revisão antes da publicação.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExternalSearch((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-field border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-default"
+              >
+                <Search className="h-3.5 w-3.5" />
+                {showExternalSearch ? 'Ocultar busca' : 'Buscar obra'}
+              </button>
+            </div>
+
+            {selectedExternalBook && (
+              <div className="mt-3 rounded-md border border-brilliant-azure-300 bg-brilliant-azure-50/60 p-3 text-xs">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <p className="font-semibold text-foreground">
+                      Obra selecionada: {selectedExternalBook.title} ({selectedExternalBook.identifier})
+                    </p>
+                    <p className="text-[11px] text-muted">
+                      Fonte:{' '}
+                      <a
+                        href={selectedExternalBook.sourceUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-0.5 font-medium text-brilliant-azure-700 underline"
+                      >
+                        {selectedExternalBook.source}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                      {selectedExternalBook.licenseUrl && (
+                        <>
+                          {' '}
+                          • Licença informada:{' '}
+                          <a
+                            href={selectedExternalBook.licenseUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium underline"
+                          >
+                            ver licença
+                          </a>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedExternalBook(null)
+                      setExternalFileUrl(null)
+                      setExternalCoverUrl(null)
+                      setFileName('')
+                      setFileSize('')
+                    }}
+                    className="text-[11px] font-semibold text-muted underline hover:text-foreground"
+                  >
+                    Remover anexo externo
+                  </button>
+                </div>
+                <p className="mt-2 flex items-start gap-1.5 text-[11px] font-medium text-shadow-grey-800">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span>{selectedExternalBook.rightsWarning}</span>
+                </p>
+              </div>
+            )}
+
+            {showExternalSearch && (
+              <div className="mt-3 space-y-3 border-t border-separator pt-3">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={externalQuery}
+                    onChange={(e) => setExternalQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        void handleExternalSearch()
+                      }
+                    }}
+                    placeholder="Ex.: Dom Casmurro ou Machado de Assis"
+                    className="h-9 flex-1 rounded-field border border-border bg-background px-3 text-xs text-foreground focus-visible:outline-focus"
+                  />
+                  <button
+                    type="button"
+                    disabled={externalLoading}
+                    onClick={() => void handleExternalSearch()}
+                    className="inline-flex items-center gap-1.5 rounded-field bg-shadow-grey px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-accent hover:text-accent-foreground disabled:opacity-60"
+                  >
+                    {externalLoading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Search className="h-3.5 w-3.5" />
+                    )}
+                    Pesquisar
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-medium text-muted">Autores clássicos:</span>
+                  {CLASSIC_BRAZILIAN_AUTHORS.map((authorName) => (
+                    <button
+                      key={authorName}
+                      type="button"
+                      disabled={externalLoading}
+                      onClick={() => void handleExternalSearch(authorName)}
+                      className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-default disabled:opacity-60"
+                    >
+                      {authorName}
+                    </button>
+                  ))}
+                </div>
+
+                {externalError && (
+                  <p className="rounded-md bg-watermelon-50 px-3 py-2 text-xs font-medium text-watermelon-700">
+                    {externalError}
+                  </p>
+                )}
+
+                {!externalLoading && externalSearched && !externalError && externalResults.length === 0 && (
+                  <p className="text-xs text-muted">
+                    Nenhum PDF em português encontrado para essa busca no Internet Archive.
+                  </p>
+                )}
+
+                {externalResults.length > 0 && (
+                  <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+                    {externalResults.map((item) => {
+                      const isSelected = selectedExternalBook?.identifier === item.identifier
+                      return (
+                        <div
+                          key={item.identifier}
+                          className="flex items-start gap-3 rounded-md border border-border bg-surface p-2.5 text-xs"
+                        >
+                          {item.coverUrl ? (
+                            <img
+                              src={item.coverUrl}
+                              alt={`Capa de ${item.title}`}
+                              className="h-16 w-11 shrink-0 rounded-xs border border-border object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-16 w-11 shrink-0 items-center justify-center rounded-xs border border-border bg-surface-secondary text-[10px] text-muted">
+                              PDF
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <p className="truncate font-semibold text-foreground">{item.title}</p>
+                            <p className="truncate text-[11px] text-muted">
+                              {item.authorsText || 'Autor não informado'}
+                              {item.year ? ` • ${item.year}` : ''} • {item.format} ({item.fileSizeText})
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                              <span className="rounded-sm bg-surface-secondary px-1.5 py-0.5 font-mono text-muted">
+                                ID: {item.identifier}
+                              </span>
+                              {item.isBrazilianReferenceAuthor && (
+                                <span className="rounded-sm bg-light-green/70 px-1.5 py-0.5 font-semibold text-shadow-grey">
+                                  Autor clássico BR{item.authorDeathYear ? ` (†${item.authorDeathYear})` : ''}
+                                </span>
+                              )}
+                              <span
+                                className={cn(
+                                  'rounded-sm px-1.5 py-0.5 font-medium',
+                                  item.hasOpenLicenseHint
+                                    ? 'bg-brilliant-azure-50 text-brilliant-azure-800'
+                                    : 'bg-amber-50 text-amber-800',
+                                )}
+                              >
+                                {item.hasOpenLicenseHint
+                                  ? 'Licença aberta na fonte (conferir edição)'
+                                  : 'Sem licença explícita — conferir direitos'}
+                              </span>
+                              <a
+                                href={item.sourceUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-0.5 text-brilliant-azure-700 underline"
+                              >
+                                Ver na fonte
+                                <ExternalLink className="h-2.5 w-2.5" />
+                              </a>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectExternalBook(item)}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-field border border-border bg-surface-secondary px-2.5 py-1.5 text-[11px] font-semibold text-foreground hover:bg-default"
+                          >
+                            {isSelected && <Check className="h-3 w-3 text-brilliant-azure-600" />}
+                            {isSelected ? 'Selecionado' : 'Usar no formulário'}
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
         <div className="grid gap-5 md:grid-cols-12">
           <div className="space-y-3.5 md:col-span-8">
             <div>
@@ -306,17 +700,119 @@ export function BookFormModal({
                 <label htmlFor="book-isbn" className="text-xs font-semibold text-foreground">
                   ISBN (opcional)
                 </label>
-                <input
-                  id="book-isbn"
-                  value={isbn}
-                  onChange={(e) => setIsbn(e.target.value)}
-                  placeholder="978-85-359-0277-8"
-                  className="mt-1 h-10 w-full rounded-field border border-border bg-background px-3.5 text-sm text-foreground focus-visible:outline-focus"
-                />
+                <div className="mt-1 flex gap-1.5">
+                  <input
+                    id="book-isbn"
+                    value={isbn}
+                    onChange={(e) => {
+                      setIsbn(e.target.value)
+                      if (isbnError) setIsbnError('')
+                    }}
+                    placeholder="978-85-359-0277-8"
+                    className="h-10 min-w-0 flex-1 rounded-field border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-focus"
+                  />
+                  <button
+                    type="button"
+                    disabled={isbnLoading}
+                    onClick={() => void handleIsbnLookup()}
+                    className="inline-flex h-10 shrink-0 items-center gap-1 rounded-field border border-border bg-surface-secondary px-2.5 text-xs font-semibold text-foreground hover:bg-default disabled:opacity-60"
+                  >
+                    {isbnLoading ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Search className="h-3.5 w-3.5" />
+                    )}
+                    Consultar
+                  </button>
+                </div>
+                {isbnError && (
+                  <p className="mt-1 text-[11px] font-medium text-watermelon-700">{isbnError}</p>
+                )}
               </div>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            {isbnResult && (
+              <div className="rounded-md border border-border bg-surface-secondary p-3 text-xs">
+                <div className="flex items-start gap-3">
+                  {isbnResult.coverUrl && (
+                    <img
+                      src={isbnResult.coverUrl}
+                      alt={`Capa de ${isbnResult.title}`}
+                      className="h-16 w-11 shrink-0 rounded-xs border border-border object-cover"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-semibold text-foreground">
+                        {isbnResult.title || 'Título não informado'}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setIsbnResult(null)}
+                        aria-label="Descartar resultado do ISBN"
+                        className="rounded p-0.5 text-muted hover:bg-default hover:text-foreground"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-muted">
+                      {isbnResult.authorsText || 'Autor não informado'}
+                      {isbnResult.publisherName ? ` • ${isbnResult.publisherName}` : ''}
+                      {isbnResult.year ? ` • ${isbnResult.year}` : ''}
+                    </p>
+                    {isbnResult.synopsis && (
+                      <p className="line-clamp-2 text-[11px] text-muted">{isbnResult.synopsis}</p>
+                    )}
+                    <p className="flex items-start gap-1 pt-0.5 text-[10px] font-medium text-amber-800">
+                      <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" />
+                      <span>{isbnResult.rightsWarning}</span>
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex flex-wrap items-center justify-end gap-2 border-t border-separator pt-2">
+                  {hasFilledMetadataFields ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyIsbnMetadata(false)}
+                        className="rounded-field border border-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-foreground hover:bg-default"
+                      >
+                        Preencher apenas vazios
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyIsbnMetadata(true)}
+                        className="rounded-field bg-shadow-grey px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-accent hover:text-accent-foreground"
+                      >
+                        Substituir preenchidos
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleApplyIsbnMetadata(false)}
+                      className="rounded-field bg-shadow-grey px-3 py-1 text-[11px] font-semibold text-white hover:bg-accent hover:text-accent-foreground"
+                    >
+                      Aplicar dados no formulário
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="book-publisher" className="text-xs font-semibold text-foreground">
+                  Editora (opcional)
+                </label>
+                <input
+                  id="book-publisher"
+                  value={publisherName}
+                  onChange={(e) => setPublisherName(e.target.value)}
+                  placeholder="Ex.: Companhia das Letras"
+                  className="mt-1 h-10 w-full rounded-field border border-border bg-background px-3.5 text-sm text-foreground focus-visible:outline-focus"
+                />
+              </div>
               <div>
                 <label htmlFor="book-year" className="text-xs font-semibold text-foreground">
                   Ano de publicação *
