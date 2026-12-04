@@ -31,7 +31,7 @@ type ReaderTheme = 'light' | 'sepia' | 'dark'
 
 const THEME_STYLES: Record<
   ReaderTheme,
-  { label: string; surface: string; stage: string; muted: string; border: string }
+  { label: string; surface: string; stage: string; muted: string; border: string; canvas?: string }
 > = {
   light: {
     label: 'Claro',
@@ -46,6 +46,7 @@ const THEME_STYLES: Record<
     stage: 'bg-[#ebe1cf]',
     muted: 'text-[#5b4d3f]',
     border: 'border-[#dfd2bd]',
+    canvas: 'sepia-[.35] brightness-[.96] contrast-[.98]',
   },
   dark: {
     label: 'Escuro',
@@ -53,6 +54,7 @@ const THEME_STYLES: Record<
     stage: 'bg-shadow-grey-950',
     muted: 'text-shadow-grey-300',
     border: 'border-shadow-grey-700',
+    canvas: 'brightness-90 contrast-105',
   },
 }
 
@@ -385,7 +387,7 @@ export function WebReaderModal({ open, onClose, book }: WebReaderModalProps) {
                 aria-label={`Página ${page} de ${totalPages} de ${book.title}`}
                 className={cn(
                   'block rounded-xs bg-white select-none',
-                  theme === 'dark' && 'brightness-90 contrast-105',
+                  themeStyle.canvas,
                 )}
               />
             </div>
