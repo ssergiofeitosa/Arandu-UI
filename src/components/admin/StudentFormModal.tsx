@@ -101,10 +101,15 @@ export function StudentFormModal({
       setEnrollmentId('')
       setEmail('')
       setPhone('')
-      setClassRoomId(classRooms[0]?.id || '')
+      setClassRoomId('')
       setStatus('ativo')
       setPassword('')
     }
+  }, [editingStudent, open])
+
+  useEffect(() => {
+    if (!open || editingStudent || classRooms.length === 0) return
+    setClassRoomId((prev) => prev || classRooms[0].id)
   }, [classRooms, editingStudent, open])
 
   const selectedClassRoom = classRooms.find((c) => c.id === classRoomId) || null

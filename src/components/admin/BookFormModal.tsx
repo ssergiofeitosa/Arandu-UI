@@ -87,7 +87,7 @@ export function BookFormModal({
           ? ''
           : editingBook.synopsis,
       )
-      setCategoryId(editingBook.categoryId || categories[0]?.id || '')
+      setCategoryId(editingBook.categoryId || '')
       setFormat(editingBook.format)
       setAccessMode(editingBook.accessMode)
       setVisible(editingBook.visible)
@@ -101,7 +101,7 @@ export function BookFormModal({
       setYear(String(new Date().getFullYear()))
       setQuantityTotal('3')
       setSynopsis('')
-      setCategoryId(categories[0]?.id || '')
+      setCategoryId('')
       setFormat('PDF')
       setAccessMode('public_domain')
       setVisible(true)
@@ -109,7 +109,12 @@ export function BookFormModal({
       setFileSize('')
       setCoverPreviewUrl(undefined)
     }
-  }, [categories, editingBook, open])
+  }, [editingBook, open])
+
+  useEffect(() => {
+    if (!open || categories.length === 0) return
+    setCategoryId((prev) => prev || categories[0].id)
+  }, [categories, open])
 
   const handleFilePick = (file: File) => {
     const lowerName = file.name.toLowerCase()
