@@ -51,6 +51,8 @@ jobs:
             --delete \
             --exclude "assets/*" \
             --cache-control "public,max-age=0,must-revalidate"
+          aws s3 cp dist/index.html "s3://${BUCKET}/index.html" \
+            --cache-control "public,max-age=0,must-revalidate"
 
       - name: Sincronizar S3 -> Nginx da EC2 via SSM (quando EC2_INSTANCE_ID estiver definido)
         if: ${{ vars.EC2_INSTANCE_ID != '' }}
@@ -60,4 +62,4 @@ jobs:
             --instance-ids "${{ vars.EC2_INSTANCE_ID }}" \
             --document-name "AWS-RunShellScript" \
             --comment "Atualiza frontend Arandu a partir de s3://${BUCKET}" \
-            --parameters "commands=[\"mkdir -p /srv/arandu/frontend\",\"aws s3 sync s3://${BUCKET} /srv/arandu/frontend --delete\"]"
+            --parameters "commands=[\"mkdir -p /srv/arandu/frontend\",\"aws s3 sync s3://${BUCKET} /srv/arandu/frontend --delete\",\"aws s3 cp s3://${BUCKET}/index.html /srv/arandu/frontend/index.html\"]"
