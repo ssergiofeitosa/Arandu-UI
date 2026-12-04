@@ -311,6 +311,7 @@ export async function listAdminBooks(params?: {
 export interface SaveAdminBookInput {
   title: string
   authorsText: string
+  publisherName?: string
   categoryId: string
   isbn?: string
   year: number
@@ -320,6 +321,138 @@ export interface SaveAdminBookInput {
   quantityTotal: number
   digitalFile?: File | null
   coverFile?: File | null
+  externalFileUrl?: string | null
+  externalCoverUrl?: string | null
+}
+
+export interface PublicDomainAuthorRef {
+  nome: string
+  ano_falecimento: number
+}
+
+export interface PublicDomainBookResult {
+  identifier: string
+  title: string
+  authorsText: string
+  year: number | null
+  synopsis: string
+  format: 'PDF'
+  fileSizeText: string
+  fileUrl: string
+  coverUrl: string
+  source: string
+  sourceUrl: string
+  licenseUrl: string | null
+  rights: string | null
+  hasOpenLicenseHint: boolean
+  isBrazilianReferenceAuthor: boolean
+  authorDeathYear: number | null
+  requiresRightsCheck: boolean
+  rightsWarning: string
+}
+
+interface BackendPublicDomainItem {
+  identificador: string
+  titulo: string
+  autores: string[]
+  ano_publicacao: number | null
+  sinopse: string
+  formato: 'PDF'
+  tamanho_arquivo: number | null
+  arquivo_url: string
+  capa_url: string
+  fonte: string
+  fonte_url: string
+  licenca_url: string | null
+  direitos: string | null
+  indicacao_dominio_publico_fonte: boolean
+  autor_referencia_br: boolean
+  autor_falecimento_referencia: number | null
+  requer_conferencia_direitos: boolean
+  aviso_direitos: string
+}
+
+interface BackendPublicDomainSearchResponse {
+  resultados: BackendPublicDomainItem[]
+  autores_referencia: PublicDomainAuthorRef[]
+}
+
+export async function searchPublicDomainBooks(
+  query: string,
+): Promise<{ results: PublicDomainBookResult[]; referenceAuthors: PublicDomainAuthorRef[] }> {
+  const qs = buildQuery({ q: query.trim(), limite: 8 })
+  const data = await apiRequest<BackendPublicDomainSearchResponse>(
+    `/gestao/livros/buscar-dominio-publico/${qs}`,
+  )
+  return {
+    referenceAuthors: data.autores_referencia || [],
+    results: (data.resultados || []).map((item) => ({
+      identifier: item.identificador,
+      title: item.titulo,
+      authorsText: item.autores?.join(', ') || '',
+      year: item.ano_publicacao,
+      synopsis: item.sinopse || '',
+      format: 'PDF',
+      fileSizeText:
+        typeof item.tamanho_arquivo === 'number' && item.tamanho_arquivo > 0
+          ? formatFileSize(item.tamanho_arquivo)
+          : 'Tamanho não informado',
+      fileUrl: item.arquivo_url,
+      coverUrl: item.capa_url,
+      source: item.fonte,
+      sourceUrl: item.fonte_url,
+      licenseUrl: item.licenca_url,
+      rights: item.direitos,
+      hasOpenLicenseHint: Boolean(item.indicacao_dominio_publico_fonte),
+      isBrazilianReferenceAuthor: Boolean(item.autor_referencia_br),
+      authorDeathYear: item.autor_falecimento_referencia,
+      requiresRightsCheck: Boolean(item.requer_conferencia_direitos),
+      rightsWarning: item.aviso_direitos,
+    })),
+  }
+}
+
+export interface IsbnBookMetadata {
+  isbn: string
+  title: string
+  authorsText: string
+  publisherName: string | null
+  year: number | null
+  synopsis: string
+  coverUrl: string | null
+  source: string
+  sourceUrl: string | null
+  rightsWarning: string
+}
+
+interface BackendIsbnLookupResponse {
+  isbn: string
+  titulo: string
+  autores: string[]
+  editora: string | null
+  ano_publicacao: number | null
+  sinopse: string
+  capa_url: string | null
+  fonte: string
+  fonte_url: string | null
+  aviso_direitos: string
+}
+
+export async function lookupBookByIsbn(isbn: string): Promise<IsbnBookMetadata> {
+  const qs = buildQuery({ isbn: isbn.trim() })
+  const data = await apiRequest<BackendIsbnLookupResponse>(`/gestao/livros/buscar-isbn/${qs}`)
+  return {
+    isbn: data.isbn,
+    title: data.titulo || '',
+    authorsText: data.autores?.join(', ') || '',
+    publisherName: data.editora || null,
+    year: data.ano_publicacao,
+    synopsis: data.sinopse || '',
+    coverUrl: data.capa_url || null,
+    source: data.fonte || 'Google Books',
+    sourceUrl: data.fonte_url || null,
+    rightsWarning: data.aviso_direitos,
+  }
 }
 
 function buildBookFormData(input: SaveAdminBookInput): FormData {
@@ -332,6 +465,9 @@ function buildBookFormData(input: SaveAdminBookInput): FormData {
   form.append('ativo', input.visible ? 'true' : 'false')
   form.append('sinopse', input.synopsis?.trim() || '')
   form.append('isbn', input.isbn?.trim() || '')
+  if (input.publisherName !== undefined) {
+    form.append('editora_nome', input.publisherName.trim())
+  }
 
   const authorNames = input.authorsText
     .split(',')
@@ -343,9 +479,13 @@ function buildBookFormData(input: SaveAdminBookInput): FormData {
 
   if (input.digitalFile) {
     form.append('arquivo_pdf', input.digitalFile)
+  } else if (input.externalFileUrl) {
+    form.append('arquivo_url_externa', input.externalFileUrl)
   }
   if (input.coverFile) {
     form.append('capa', input.coverFile)
+  } else if (input.externalCoverUrl) {
+    form.append('capa_url_externa', input.externalCoverUrl)
   }
 
   return form
