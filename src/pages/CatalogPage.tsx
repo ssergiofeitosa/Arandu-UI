@@ -221,7 +221,7 @@ export function CatalogPage() {
       ) : books.length === 0 ? (
         <div className="mt-8 rounded-lg border border-dashed border-border bg-surface px-6 py-14 text-center">
           <BookOpen className="mx-auto h-8 w-8 text-muted" />
-          <h2 className="mt-3 text-lg font-bold text-foreground">Nenhuma obra encontrada</h2>
+          <h2 className="mx-auto mt-3 text-lg font-bold text-foreground">Nenhuma obra encontrada</h2>
           <p className="mt-1 text-sm text-muted">
             {query || selectedCategory !== 'Todas' || selectedFormat !== 'Todos'
               ? 'Tente outro termo ou limpe os filtros para ver todo o acervo.'

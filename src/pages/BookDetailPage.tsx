@@ -258,7 +258,7 @@ export function BookDetailPage() {
         ) : (
           <BookOpen className="mx-auto h-10 w-10 text-muted" />
         )}
-        <h1 className="mt-4 text-2xl font-bold text-foreground">
+        <h1 className="mx-auto mt-4 text-2xl font-bold text-foreground">
           {error ? 'Erro ao carregar obra' : 'Obra não encontrada'}
         </h1>
         <p className="mt-2 text-sm text-muted">

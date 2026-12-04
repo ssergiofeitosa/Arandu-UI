@@ -274,7 +274,7 @@ export function MyLoansPage() {
         ) : loans.length === 0 ? (
           <div className="rounded-lg border border-dashed border-border bg-surface px-6 py-12 text-center">
             <BookOpen className="mx-auto h-8 w-8 text-muted" />
-            <h2 className="mt-3 text-lg font-bold text-foreground">
+            <h2 className="mx-auto mt-3 text-lg font-bold text-foreground">
               Nenhum empréstimo nesta aba
             </h2>
             <p className="mt-1 text-sm text-muted">
