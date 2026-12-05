@@ -120,7 +120,7 @@ function AppRoutes() {
         <Route
           path="/meus-emprestimos"
           element={
-            <RequireAuth allowedRole="student" requiredPermission="loans:self">
+            <RequireAuth requiredPermission="loans:self">
               <MyLoansPage />
             </RequireAuth>
           }

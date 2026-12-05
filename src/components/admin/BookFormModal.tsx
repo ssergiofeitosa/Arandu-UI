@@ -64,7 +64,7 @@ export function BookFormModal({
   const [year, setYear] = useState(String(new Date().getFullYear()))
   const [quantityTotal, setQuantityTotal] = useState('3')
   const [synopsis, setSynopsis] = useState('')
-  const [categoryId, setCategoryId] = useState('')
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([])
   const [accessMode, setAccessMode] = useState<BookAccessMode>('public_domain')
   const [visible, setVisible] = useState(true)
 
@@ -149,7 +149,13 @@ export function BookFormModal({
           ? ''
           : editingBook.synopsis,
       )
-      setCategoryId(editingBook.categoryId || '')
+      const initialIds =
+        editingBook.categoryIds && editingBook.categoryIds.length > 0
+          ? editingBook.categoryIds
+          : editingBook.categoryId
+            ? [editingBook.categoryId]
+            : []
+      setSelectedCategoryIds(initialIds)
       setFormat(editingBook.format)
       setAccessMode(editingBook.accessMode)
       setVisible(editingBook.visible)
@@ -164,7 +170,7 @@ export function BookFormModal({
       setYear(String(new Date().getFullYear()))
       setQuantityTotal('3')
       setSynopsis('')
-      setCategoryId('')
+      setSelectedCategoryIds([])
       setFormat('PDF')
       setAccessMode('public_domain')
       setVisible(true)
@@ -176,8 +182,15 @@ export function BookFormModal({
 
   useEffect(() => {
     if (!open || categories.length === 0) return
-    setCategoryId((prev) => prev || categories[0].id)
+    setSelectedCategoryIds((prev) => (prev.length > 0 ? prev : [categories[0].id]))
   }, [categories, open])
+
+  const toggleCategory = (id: string) => {
+    setSelectedCategoryIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    )
+    if (error) setError('')
+  }
 
   const handleFilePick = (file: File) => {
     const lowerName = file.name.toLowerCase()
@@ -336,7 +349,7 @@ export function BookFormModal({
     setCreatingCategory(true)
     try {
       const created = await onCreateCategory(trimmed)
-      setCategoryId(created.id)
+      setSelectedCategoryIds((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]))
       setNewCategoryName('')
       setShowNewCategory(false)
     } catch (err) {
@@ -355,8 +368,8 @@ export function BookFormModal({
       setError('Informe ao menos título e autor da obra.')
       return
     }
-    if (!categoryId) {
-      setError('Selecione ou crie uma categoria para classificar a obra.')
+    if (selectedCategoryIds.length === 0) {
+      setError('Selecione ou crie pelo menos uma categoria/gênero para classificar a obra.')
       return
     }
     if (accessMode === 'temporary_loan' && format === 'EPUB') {
@@ -381,7 +394,8 @@ export function BookFormModal({
           title: title.trim(),
           authorsText: authorsText.trim(),
           publisherName: publisherName.trim(),
-          categoryId,
+          categoryId: selectedCategoryIds[0],
+          categoryIds: selectedCategoryIds,
           isbn: isbn.trim() || undefined,
           year: resolvedYear,
           synopsis: synopsis.trim() || undefined,
@@ -915,12 +929,16 @@ export function BookFormModal({
               </div>
             </div>
 
-            {/* Categoria única (FK) + criação inline */}
+            {/* Múltiplas categorias/gêneros + criação inline */}
             <div>
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="book-category" className="text-xs font-semibold text-foreground">
-                  Categoria principal *
-                </label>
+                <span className="text-xs font-semibold text-foreground">
+                  Categorias / Gêneros *
+                  <span className="ml-1.5 font-normal text-muted">
+                    ({selectedCategoryIds.length}{' '}
+                    {selectedCategoryIds.length === 1 ? 'selecionada' : 'selecionadas'})
+                  </span>
+                </span>
                 <button
                   type="button"
                   onClick={() => {
@@ -933,22 +951,48 @@ export function BookFormModal({
                   {showNewCategory ? 'Cancelar' : 'Nova categoria'}
                 </button>
               </div>
-              <select
-                id="book-category"
-                value={categoryId}
-                onChange={(e) => {
-                  setCategoryId(e.target.value)
-                  if (error) setError('')
-                }}
-                className="mt-1 h-10 w-full rounded-field border border-border bg-background px-3 text-sm leading-normal text-foreground focus-visible:outline-focus"
-              >
-                <option value="">Selecione uma categoria...</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+
+              {categories.length === 0 ? (
+                <p className="mt-1.5 rounded-field border border-dashed border-border bg-surface-secondary px-3 py-2.5 text-xs text-muted">
+                  Nenhuma categoria cadastrada ainda. Clique em &ldquo;Nova categoria&rdquo; para criar.
+                </p>
+              ) : (
+                <div
+                  role="group"
+                  aria-label="Selecionar uma ou mais categorias ou gêneros"
+                  className="mt-1.5 flex max-h-36 flex-wrap gap-1.5 overflow-y-auto rounded-field border border-border bg-background p-2.5"
+                >
+                  {categories.map((cat) => {
+                    const selected = selectedCategoryIds.includes(cat.id)
+                    const isPrimary = selectedCategoryIds[0] === cat.id
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => toggleCategory(cat.id)}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-focus',
+                          selected
+                            ? 'border-shadow-grey bg-shadow-grey font-semibold text-white'
+                            : 'border-border bg-surface-secondary text-foreground hover:bg-default',
+                        )}
+                      >
+                        {selected && <Check className="h-3 w-3 shrink-0" />}
+                        <span>{cat.name}</span>
+                        {isPrimary && selectedCategoryIds.length > 1 && (
+                          <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold">
+                            principal
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              <p className="mt-1 text-[11px] text-muted">
+                Você pode marcar mais de um gênero. A primeira selecionada fica como categoria principal.
+              </p>
 
               {showNewCategory && (
                 <div className="mt-2 flex flex-col gap-2 rounded-field border border-border bg-surface-secondary p-3 sm:flex-row">

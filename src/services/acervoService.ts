@@ -57,6 +57,7 @@ interface BackendLivro {
   titulo: string
   autores: BackendAutorResumo[]
   categoria: BackendCategoria
+  categorias?: BackendCategoria[]
   editora: BackendEditoraResumo | null
   isbn: string | null
   ano_publicacao: number
@@ -82,6 +83,40 @@ interface BackendLivro {
   pode_baixar?: boolean
   minha_avaliacao?: BackendAvaliacao | null
   emprestimos_ativos?: number
+}
+
+interface BackendAcervoPublicoLivro {
+  id: string
+  titulo: string
+  autores: BackendAutorResumo[]
+  categoria: BackendCategoria | null
+  categorias?: BackendCategoria[]
+  editora: BackendEditoraResumo | null
+  isbn: string | null
+  ano_publicacao: number
+  capa: string | null
+  formato: BookFormat
+  formato_display: string
+  disponivel: boolean
+  dominio_publico: boolean
+  nota_media: number | null
+  total_avaliacoes: number
+}
+
+export interface PublicCatalogBook {
+  id: string
+  title: string
+  author: string
+  category: string
+  categories: string[]
+  format: BookFormat
+  accessMode: 'public_domain' | 'temporary_loan'
+  year: number
+  coverUrl?: string
+  fallbackTone: FallbackTone
+  available: boolean
+  ratingAvg: number | null
+  reviewsCount: number
 }
 
 interface BackendResumo {
@@ -164,13 +199,28 @@ export function adaptLivro(raw: BackendLivro): Book {
       ? raw.autores.map((a) => a.nome).join(', ')
       : 'Autor não informado'
 
+  const rawCategories: BackendCategoria[] = []
+  const seenCategoryIds = new Set<string>()
+  const pushCat = (cat: BackendCategoria | null | undefined) => {
+    if (!cat || seenCategoryIds.has(cat.id)) return
+    seenCategoryIds.add(cat.id)
+    rawCategories.push(cat)
+  }
+  pushCat(raw.categoria)
+  if (Array.isArray(raw.categorias)) {
+    for (const cat of raw.categorias) {
+      pushCat(cat)
+    }
+  }
+
   return {
     id: raw.id,
     title: raw.titulo,
     author: authorsText,
     isbn: raw.isbn || undefined,
-    categoryId: raw.categoria?.id,
-    categories: raw.categoria ? [raw.categoria.nome] : [],
+    categoryId: rawCategories[0]?.id,
+    categoryIds: rawCategories.map((cat) => cat.id),
+    categories: rawCategories.map((cat) => cat.nome),
     publisherName: raw.editora?.nome ?? null,
     format: raw.formato === 'EPUB' ? 'EPUB' : 'PDF',
     accessMode: raw.dominio_publico ? 'public_domain' : 'temporary_loan',
@@ -227,6 +277,62 @@ export async function createCategoria(name: string, description?: string): Promi
     },
   })
   return adaptCategoria(data)
+}
+
+export async function listPublicCatalogBooks(params?: {
+  page?: number
+  pageSize?: number
+  search?: string
+}): Promise<PaginatedResponse<PublicCatalogBook>> {
+  const qs = buildQuery({
+    page: params?.page,
+    page_size: params?.pageSize,
+    search: params?.search,
+  })
+  const data = await apiRequest<PaginatedResponse<BackendAcervoPublicoLivro>>(
+    `/publico/acervo/${qs}`,
+    { auth: false },
+  )
+
+  return {
+    ...data,
+    results: data.results.map((raw) => {
+      const authorsText =
+        raw.autores && raw.autores.length > 0
+          ? raw.autores.map((a) => a.nome).join(', ')
+          : 'Autor não informado'
+
+      const categoryNames: string[] = []
+      const seen = new Set<string>()
+      const addCat = (cat: BackendCategoria | null | undefined) => {
+        if (!cat || seen.has(cat.id)) return
+        seen.add(cat.id)
+        categoryNames.push(cat.nome)
+      }
+      addCat(raw.categoria)
+      if (Array.isArray(raw.categorias)) {
+        for (const cat of raw.categorias) {
+          addCat(cat)
+        }
+      }
+
+      return {
+        id: raw.id,
+        title: raw.titulo,
+        author: authorsText,
+        category: categoryNames[0] || 'Acervo',
+        categories: categoryNames,
+        format: raw.formato === 'EPUB' ? 'EPUB' : 'PDF',
+        accessMode: raw.dominio_publico ? 'public_domain' : 'temporary_loan',
+        year: raw.ano_publicacao,
+        coverUrl: resolveMediaUrl(raw.capa),
+        fallbackTone: resolveTone(raw.id),
+        available: Boolean(raw.disponivel),
+        ratingAvg: raw.nota_media,
+        reviewsCount: raw.total_avaliacoes ?? 0,
+      }
+    }),
+  }
 }
 
 export async function listCatalogBooks(params?: {
@@ -313,6 +419,7 @@ export interface SaveAdminBookInput {
   authorsText: string
   publisherName?: string
   categoryId: string
+  categoryIds?: string[]
   isbn?: string
   year: number
   synopsis?: string
@@ -458,7 +565,20 @@ export async function lookupBookByIsbn(isbn: string): Promise<IsbnBookMetadata> 
 function buildBookFormData(input: SaveAdminBookInput): FormData {
   const form = new FormData()
   form.append('titulo', input.title.trim())
-  form.append('categoria', input.categoryId)
+
+  const uniqueCategoryIds = Array.from(
+    new Set(
+      [...(input.categoryIds ?? []), input.categoryId]
+        .map((id) => id?.trim())
+        .filter((id): id is string => Boolean(id)),
+    ),
+  )
+  const primaryCategoryId = uniqueCategoryIds[0] || input.categoryId
+  form.append('categoria', primaryCategoryId)
+  for (const catId of uniqueCategoryIds) {
+    form.append('categorias', catId)
+  }
+
   form.append('ano_publicacao', String(input.year))
   form.append('quantidade_total', String(Math.max(1, input.quantityTotal)))
   form.append('dominio_publico', input.accessMode === 'public_domain' ? 'true' : 'false')

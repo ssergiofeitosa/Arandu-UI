@@ -127,6 +127,22 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
                   Catálogo
                 </Link>
                 <Link
+                  to="/meus-emprestimos"
+                  className={cn(
+                    'inline-flex items-center gap-2 whitespace-nowrap text-sm font-semibold transition-colors duration-150 hover:text-accent focus-visible:outline-focus',
+                    location.pathname === '/meus-emprestimos'
+                      ? 'text-foreground underline underline-offset-4'
+                      : 'text-[var(--color-ink-2)]',
+                  )}
+                >
+                  Meus Empréstimos
+                  {activeLoansCount > 0 && (
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-soft px-1.5 font-mono text-xs font-semibold tabular-nums text-accent-soft-ink">
+                      {activeLoansCount}
+                    </span>
+                  )}
+                </Link>
+                <Link
                   to="/admin-acervo"
                   className={cn(
                     'whitespace-nowrap text-sm font-semibold transition-colors duration-150 hover:text-accent focus-visible:outline-focus',
@@ -258,6 +274,18 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
                     Catálogo
                   </Link>
                   <Link
+                    to="/meus-emprestimos"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center justify-between rounded-field px-3 py-2.5 text-sm font-semibold hover:bg-surface-secondary"
+                  >
+                    <span>Meus Empréstimos</span>
+                    {activeLoansCount > 0 && (
+                      <span className="rounded-full bg-accent-soft px-2 py-0.5 font-mono text-xs font-semibold text-accent-soft-ink">
+                        {activeLoansCount}
+                      </span>
+                    )}
+                  </Link>
+                  <Link
                     to="/admin-acervo"
                     onClick={() => setMobileOpen(false)}
                     className="rounded-field px-3 py-2.5 text-sm font-semibold hover:bg-surface-secondary"
@@ -315,20 +343,23 @@ export function AppLayout({ children, hideFooter = false }: AppLayoutProps) {
                 >
                   Entrar
                 </Link>
-              ) : role === 'student' ? (
-                <Link
-                  to="/meus-emprestimos"
-                  className="whitespace-nowrap font-normal underline underline-offset-4 transition-colors hover:text-accent focus-visible:outline-focus"
-                >
-                  Meus Empréstimos
-                </Link>
               ) : (
-                <Link
-                  to="/admin-acervo"
-                  className="whitespace-nowrap font-normal underline underline-offset-4 transition-colors hover:text-accent focus-visible:outline-focus"
-                >
-                  Painel do Acervo
-                </Link>
+                <>
+                  <Link
+                    to="/meus-emprestimos"
+                    className="whitespace-nowrap font-normal underline underline-offset-4 transition-colors hover:text-accent focus-visible:outline-focus"
+                  >
+                    Meus Empréstimos
+                  </Link>
+                  {can('admin:panel') && (
+                    <Link
+                      to="/admin-acervo"
+                      className="whitespace-nowrap font-normal underline underline-offset-4 transition-colors hover:text-accent focus-visible:outline-focus"
+                    >
+                      Painel do Acervo
+                    </Link>
+                  )}
+                </>
               )}
             </div>
           </div>

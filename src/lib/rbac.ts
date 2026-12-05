@@ -2,7 +2,7 @@ import type { AuthUser, BackendUserType, Permission, UserRole } from '@/types/ar
 
 export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   student: ['catalog:read', 'loans:self'],
-  teacher: ['catalog:read', 'admin:panel', 'admin:books', 'admin:students', 'admin:classes'],
+  teacher: ['catalog:read', 'loans:self', 'admin:panel', 'admin:books', 'admin:students', 'admin:classes'],
 }
 
 export const ROLE_HOME_ROUTE: Record<UserRole, string> = {
