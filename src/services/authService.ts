@@ -1,5 +1,5 @@
 import { resolveRoleFromBackend } from '@/lib/rbac'
-import { apiRequest } from '@/services/api'
+import { API_BASE_URL, apiRequest } from '@/services/api'
 import type { AuthLoanSummary, AuthUser, BackendUserType } from '@/types/arandu'
 
 interface BackendTurmaResumo {
@@ -36,6 +36,29 @@ interface BackendLoginResponse {
 
 interface BackendDetailResponse {
   detail: string
+}
+
+interface BackendOAuthProvidersResponse {
+  google: {
+    habilitado: boolean
+    login_url: string
+  }
+}
+
+export interface OAuthProvidersStatus {
+  googleEnabled: boolean
+  googleLoginUrl: string
+}
+
+export function getGoogleOAuthLoginUrl(loginPath = '/accounts/google/login/'): string {
+  if (/^https?:\/\//i.test(loginPath)) return loginPath
+  const normalizedPath = loginPath.startsWith('/') ? loginPath : `/${loginPath}`
+  try {
+    const origin = new URL(API_BASE_URL).origin
+    return `${origin}${normalizedPath}`
+  } catch {
+    return normalizedPath
+  }
 }
 
 export function adaptBackendUser(raw: BackendUsuarioPayload): AuthUser {
@@ -105,6 +128,34 @@ export async function requestPasswordReset(email: string): Promise<string> {
     body: { email: email.trim().toLowerCase() },
   })
   return data.detail
+}
+
+export async function fetchOAuthProviders(): Promise<OAuthProvidersStatus> {
+  const data = await apiRequest<BackendOAuthProvidersResponse>('/auth/oauth/providers/', {
+    method: 'GET',
+    auth: false,
+    retryOn401: false,
+  })
+  return {
+    googleEnabled: Boolean(data.google?.habilitado),
+    googleLoginUrl: data.google?.login_url || '/accounts/google/login/',
+  }
+}
+
+export async function exchangeOAuthCode(
+  code: string,
+): Promise<{ access: string; refresh: string; user: AuthUser }> {
+  const data = await apiRequest<BackendLoginResponse>('/auth/oauth/trocar-codigo/', {
+    method: 'POST',
+    auth: false,
+    retryOn401: false,
+    body: { code: code.trim() },
+  })
+  return {
+    access: data.access,
+    refresh: data.refresh,
+    user: adaptBackendUser(data.usuario),
+  }
 }
 
 export async function confirmPasswordReset(params: {

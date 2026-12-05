@@ -9,7 +9,7 @@ import {
   setAuthTokens,
   setUnauthorizedHandler,
 } from '@/services/api'
-import { fetchCurrentUser, loginWithApi } from '@/services/authService'
+import { exchangeOAuthCode, fetchCurrentUser, loginWithApi } from '@/services/authService'
 import type {
   AuthUser,
   Book,
@@ -36,6 +36,7 @@ interface AppContextValue {
   students: Student[]
   toasts: ToastItem[]
   login: (identificador: string, password: string) => Promise<AuthUser>
+  loginWithOAuthCode: (code: string) => Promise<AuthUser>
   logout: () => void
   refreshUser: () => Promise<AuthUser | null>
   getActiveLoan: (bookId: string) => Loan | undefined
@@ -144,9 +145,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  const login = useCallback(
-    async (identificador: string, password: string): Promise<AuthUser> => {
-      const { access, refresh, user: loggedUser } = await loginWithApi(identificador, password)
+  const finalizeSessionLogin = useCallback(
+    (access: string, refresh: string, loggedUser: AuthUser): AuthUser => {
       setAuthTokens(access, refresh)
       setUser(loggedUser)
 
@@ -171,6 +171,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return loggedUser
     },
     [pushToast],
+  )
+
+  const login = useCallback(
+    async (identificador: string, password: string): Promise<AuthUser> => {
+      const { access, refresh, user: loggedUser } = await loginWithApi(identificador, password)
+      return finalizeSessionLogin(access, refresh, loggedUser)
+    },
+    [finalizeSessionLogin],
+  )
+
+  const loginWithOAuthCode = useCallback(
+    async (code: string): Promise<AuthUser> => {
+      const { access, refresh, user: loggedUser } = await exchangeOAuthCode(code)
+      return finalizeSessionLogin(access, refresh, loggedUser)
+    },
+    [finalizeSessionLogin],
   )
 
   const logout = useCallback(() => {
@@ -420,6 +436,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       students,
       toasts,
       login,
+      loginWithOAuthCode,
       logout,
       refreshUser,
       getActiveLoan,
@@ -447,6 +464,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       students,
       toasts,
       login,
+      loginWithOAuthCode,
       logout,
       refreshUser,
       getActiveLoan,
