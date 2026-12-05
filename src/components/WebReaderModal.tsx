@@ -19,7 +19,7 @@ import { ApiError } from '@/services/api'
 import { fetchBookPdfForReader } from '@/services/emprestimoService'
 import type { ReaderBookRef } from '@/types/arandu'
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
+pdfjsLib.GlobalWorkerOptions.workerSrc = `${pdfWorkerUrl}${pdfWorkerUrl.includes('?') ? '&' : '?'}v=2`
 
 interface WebReaderModalProps {
   open: boolean
