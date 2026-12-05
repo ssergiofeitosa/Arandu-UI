@@ -262,8 +262,11 @@ export function CatalogPage() {
                   <div className="mt-3.5 flex flex-1 flex-col justify-between gap-2.5">
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-[11px] font-semibold text-brilliant-azure-700">
-                          {book.categories[0] || 'Acervo'}
+                        <p
+                          title={book.categories.join(', ')}
+                          className="truncate text-[11px] font-semibold text-brilliant-azure-700"
+                        >
+                          {book.categories.length > 0 ? book.categories.join(' • ') : 'Acervo'}
                         </p>
                         {typeof book.ratingAvg === 'number' && (
                           <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold tabular-nums text-foreground">

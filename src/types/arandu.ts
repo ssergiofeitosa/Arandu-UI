@@ -98,6 +98,7 @@ export interface Book {
   author: string
   isbn?: string
   categoryId?: string
+  categoryIds?: string[]
   categories: Category[]
   publisherName?: string | null
   format: BookFormat

@@ -7,6 +7,8 @@ interface DialogModalProps {
   labelledBy: string
   maxWidthClass?: string
   className?: string
+  fullScreen?: boolean
+  panelRef?: React.RefObject<HTMLDivElement | null>
   children: React.ReactNode
 }
 
@@ -25,9 +27,12 @@ export function DialogModal({
   labelledBy,
   maxWidthClass = 'max-w-xl',
   className,
+  fullScreen = false,
+  panelRef: externalPanelRef,
   children,
 }: DialogModalProps) {
-  const panelRef = useRef<HTMLDivElement>(null)
+  const internalPanelRef = useRef<HTMLDivElement>(null)
+  const panelRef = externalPanelRef ?? internalPanelRef
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
 
@@ -50,6 +55,9 @@ export function DialogModal({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        if (document.fullscreenElement) {
+          return
+        }
         event.preventDefault()
         onCloseRef.current()
         return
@@ -107,14 +115,19 @@ export function DialogModal({
           onClose()
         }
       }}
-      className="fixed inset-0 z-[400] flex items-center justify-center bg-shadow-grey/50 p-4 backdrop-blur-sm"
+      className={cn(
+        'fixed inset-0 z-[400] flex items-center justify-center bg-shadow-grey/50 backdrop-blur-sm',
+        fullScreen ? 'p-0' : 'p-4',
+      )}
     >
       <div
         ref={panelRef}
         tabIndex={-1}
         className={cn(
-          'max-h-[90vh] w-full overflow-y-auto rounded-lg border border-border bg-surface shadow-2xl focus:outline-none',
-          maxWidthClass,
+          'w-full overflow-y-auto border border-border bg-surface shadow-2xl focus:outline-none',
+          fullScreen
+            ? 'h-[100dvh] max-h-[100dvh] max-w-none rounded-none border-0'
+            : cn('max-h-[90vh] rounded-lg', maxWidthClass),
           className,
         )}
       >

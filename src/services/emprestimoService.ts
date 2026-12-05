@@ -221,12 +221,55 @@ export async function listAdminLoans(params?: {
   }
 }
 
+export interface PdfDownloadProgress {
+  loaded: number
+  total: number | null
+  percent: number | null
+}
+
 export async function fetchBookPdfForReader(
   bookId: string,
   signal?: AbortSignal,
+  onProgress?: (progress: PdfDownloadProgress) => void,
 ): Promise<ArrayBuffer> {
   const { response } = await apiFetchBinary(`/livros/${bookId}/ler/`, { signal })
-  return response.arrayBuffer()
+
+  const contentLengthHeader = response.headers.get('content-length')
+  const parsedTotal = contentLengthHeader ? Number.parseInt(contentLengthHeader, 10) : NaN
+  const total = Number.isFinite(parsedTotal) && parsedTotal > 0 ? parsedTotal : null
+
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    const buffer = await response.arrayBuffer()
+    onProgress?.({ loaded: buffer.byteLength, total: buffer.byteLength, percent: 100 })
+    return buffer
+  }
+
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let loaded = 0
+
+  onProgress?.({ loaded: 0, total, percent: total ? 0 : null })
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (value && value.byteLength > 0) {
+      chunks.push(value)
+      loaded += value.byteLength
+      const percent = total ? Math.min(100, Math.round((loaded / total) * 100)) : null
+      onProgress?.({ loaded, total, percent })
+    }
+  }
+
+  const combined = new Uint8Array(loaded)
+  let offset = 0
+  for (const chunk of chunks) {
+    combined.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+
+  onProgress?.({ loaded, total: total ?? loaded, percent: 100 })
+  return combined.buffer
 }
 
 export async function downloadProtectedBook(

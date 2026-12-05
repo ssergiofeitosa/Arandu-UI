@@ -1,7 +1,11 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FEATURED_BOOKS, Hero } from '@/components/Hero'
+import { BookOpen, Loader2 } from 'lucide-react'
+import { BookCover } from '@/components/BookCover'
+import { Hero } from '@/components/Hero'
 import { useApp } from '@/context/AppContext'
 import { cn } from '@/lib/utils'
+import { listPublicCatalogBooks, type PublicCatalogBook } from '@/services/acervoService'
 
 const READING_RULES = [
   {
@@ -23,71 +27,132 @@ const READING_RULES = [
 
 export function LandingPage() {
   const { isAuthenticated } = useApp()
+  const [books, setBooks] = useState<PublicCatalogBook[]>([])
+  const [totalBooks, setTotalBooks] = useState(0)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+
+    listPublicCatalogBooks({ page: 1, pageSize: 12 })
+      .then((res) => {
+        if (!active) return
+        setBooks(res.results)
+        setTotalBooks(res.count)
+      })
+      .catch(() => {
+        if (!active) return
+        setBooks([])
+        setTotalBooks(0)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   return (
     <>
-      <Hero />
+      <Hero books={books} loading={loading} />
 
-      {/* Seção 2: Trilho horizontal com as cinco capas reais */}
+      {/* Seção 2: Trilho horizontal com obras reais cadastradas no acervo */}
       <section id="estante" className="bg-surface-secondary py-24 lg:py-32">
         <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-16">
-          <h2 className="max-w-[24ch] text-[clamp(2rem,3vw,3.25rem)] font-bold leading-[1.05] tracking-[-0.04em] text-foreground [overflow-wrap:break-word]">
-            Cinco clássicos prontos para leitura.
-          </h2>
-          <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-[var(--color-ink-2)]">
-            Edições selecionadas pelo colégio em EPUB e PDF para estudo no celular ou computador.
-          </p>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="max-w-[24ch] text-[clamp(2rem,3vw,3.25rem)] font-bold leading-[1.05] tracking-[-0.04em] text-foreground [overflow-wrap:break-word]">
+                Obras do acervo prontas para leitura.
+              </h2>
+              <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-[var(--color-ink-2)]">
+                Títulos reais publicados pela biblioteca do colégio em EPUB e PDF para estudo no celular ou computador.
+              </p>
+            </div>
 
-          <ul
-            tabIndex={0}
-            aria-label="Estante de obras em destaque"
-            className="ink-rail mt-12 pb-2 focus-visible:outline-focus"
-          >
-            {FEATURED_BOOKS.map((book, idx) => {
-              const isOpen = book.accessMode === 'public_domain'
-              return (
-                <li key={book.id}>
-                  <Link
-                    to={isAuthenticated ? `/livros/${book.id}` : '/login'}
-                    className="group block rounded-lg focus-visible:outline-focus"
-                  >
-                    <div className="aspect-[2/3] w-full overflow-hidden rounded-lg bg-background outline outline-1 -outline-offset-1 outline-border">
-                      <img
-                        src={book.coverUrl}
-                        alt={`Capa de ${book.title}`}
-                        width={400}
-                        height={600}
-                        loading={idx === 0 ? 'eager' : 'lazy'}
-                        className="h-full w-full object-cover"
+            {totalBooks > 0 && (
+              <Link
+                to={isAuthenticated ? '/catalogo' : '/login'}
+                className="text-sm font-semibold text-foreground underline underline-offset-4 transition-colors hover:text-accent focus-visible:outline-focus"
+              >
+                Ver todas as {totalBooks} {totalBooks === 1 ? 'obra' : 'obras'}
+              </Link>
+            )}
+          </div>
+
+          {loading ? (
+            <div className="mt-12 flex items-center justify-center gap-2.5 py-16 text-sm text-muted">
+              <Loader2 className="h-5 w-5 animate-spin text-accent" aria-hidden="true" />
+              Carregando estante do acervo...
+            </div>
+          ) : books.length === 0 ? (
+            <div className="mt-12 rounded-lg border border-dashed border-border bg-background px-6 py-14 text-center">
+              <BookOpen className="mx-auto h-8 w-8 text-muted" aria-hidden="true" />
+              <p className="mt-3 text-base font-semibold text-foreground">
+                Nenhuma obra disponível para exibição pública ainda.
+              </p>
+              <p className="mt-1 text-sm text-muted">
+                Entre com sua matrícula para explorar ou cadastrar livros no acervo escolar.
+              </p>
+            </div>
+          ) : (
+            <ul
+              tabIndex={0}
+              aria-label="Estante de obras do acervo"
+              className="ink-rail mt-12 pb-2 focus-visible:outline-focus"
+            >
+              {books.map((book) => {
+                const isOpen = book.accessMode === 'public_domain'
+                return (
+                  <li key={book.id}>
+                    <Link
+                      to={isAuthenticated ? `/livros/${book.id}` : '/login'}
+                      state={isAuthenticated ? undefined : { from: `/livros/${book.id}` }}
+                      className="group block rounded-lg focus-visible:outline-focus"
+                    >
+                      <BookCover
+                        title={book.title}
+                        author={book.author}
+                        coverUrl={book.coverUrl}
+                        format={book.format}
+                        tone={book.fallbackTone}
+                        size="md"
                       />
-                    </div>
 
-                    <div className="mt-4 space-y-1.5">
-                      <h3 className="text-xl font-bold leading-snug text-foreground transition-colors group-hover:text-accent">
-                        {book.title}
-                      </h3>
-                      <p className="text-sm text-muted">
-                        {book.author}, {book.year}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                        <span className="font-mono text-[13px] text-muted">{book.format}</span>
-                        <span
-                          className={cn(
-                            'inline-flex rounded-full px-2.5 py-0.5 text-[13px] font-semibold',
-                            isOpen
-                              ? 'bg-accent-soft text-accent-soft-ink'
-                              : 'border border-border text-muted',
-                          )}
-                        >
-                          {isOpen ? 'Domínio público' : 'Leitor web'}
-                        </span>
+                      <div className="mt-4 space-y-1.5">
+                        {book.categories.length > 0 && (
+                          <p className="truncate text-xs font-semibold text-accent">
+                            {book.categories.join(' • ')}
+                          </p>
+                        )}
+                        <h3 className="line-clamp-2 text-xl font-bold leading-snug text-foreground transition-colors group-hover:text-accent">
+                          {book.title}
+                        </h3>
+                        <p className="truncate text-sm text-muted">
+                          {book.author}, {book.year}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          <span className="font-mono text-[13px] text-muted">{book.format}</span>
+                          <span
+                            className={cn(
+                              'inline-flex rounded-full px-2.5 py-0.5 text-[13px] font-semibold',
+                              isOpen
+                                ? 'bg-accent-soft text-accent-soft-ink'
+                                : 'border border-border text-muted',
+                            )}
+                          >
+                            {isOpen ? 'Domínio público' : 'Leitor web'}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </div>
       </section>
 
