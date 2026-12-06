@@ -18,7 +18,7 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   conta_inativa: 'Esta conta escolar está desativada. Entre em contato com a biblioteca.',
   email_nao_verificado: 'O e-mail retornado pelo Google não está verificado.',
   email_nao_informado: 'O Google não retornou um endereço de e-mail para autenticação.',
-  oauth_falhou: 'Não foi possível concluir o login com o Google. Tente novamente ou use matrícula e senha.',
+  oauth_falhou: 'Não foi possível concluir o login com o Google. Tente novamente.',
 }
 
 function GoogleIcon() {
@@ -129,7 +129,7 @@ export function LoginPage() {
     e.preventDefault()
 
     if (!identifier.trim() || !password) {
-      setError('Informe sua matrícula ou e-mail institucional e sua senha.')
+      setError('Informe seu ou e-mail institucional e sua senha.')
       return
     }
 
@@ -215,7 +215,7 @@ export function LoginPage() {
             Entrar no Arandu
           </h2>
           <p className="mt-1.5 text-sm text-muted">
-            Use seu e-mail institucional do Google ou sua matrícula cadastrada pela biblioteca.
+            Use seu e-mail institucional do Google.
           </p>
 
           <div className="mt-6">
@@ -240,7 +240,6 @@ export function LoginPage() {
 
             <div className="my-5 flex items-center gap-3">
               <div className="h-px flex-1 bg-border" />
-              <span className="text-xs font-medium text-muted">ou entre com matrícula e senha</span>
               <div className="h-px flex-1 bg-border" />
             </div>
           </div>
@@ -248,7 +247,7 @@ export function LoginPage() {
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div className="space-y-1.5">
               <label htmlFor="login-id" className="text-sm font-medium text-foreground">
-                Matrícula ou E-mail institucional
+                E-mail institucional
               </label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -262,7 +261,7 @@ export function LoginPage() {
                     setIdentifier(e.target.value)
                     if (error) setError('')
                   }}
-                  placeholder="Ex.: 2026-04819 ou nome@arandu.edu.br"
+                  placeholder="Ex.:nome@arandu.edu.br"
                   aria-invalid={Boolean(error && !identifier.trim())}
                   className="h-11 w-full rounded-field border border-border bg-field-background pl-10 pr-3.5 text-sm text-field-foreground placeholder:text-field-placeholder focus-visible:outline-focus"
                 />
