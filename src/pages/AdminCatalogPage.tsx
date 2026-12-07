@@ -64,6 +64,8 @@ import type {
 
 type AdminTab = 'books' | 'students' | 'loans'
 
+const TABLE_PAGE_SIZE = 5
+
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return 'AL'
@@ -181,7 +183,7 @@ export function AdminCatalogPage() {
     try {
       const response = await listAdminBooks({
         page: booksPage,
-        pageSize: 12,
+        pageSize: TABLE_PAGE_SIZE,
         search: debouncedQuery || undefined,
         categoria: categoryFilter !== 'Todas' ? categoryFilter : undefined,
       })
@@ -214,7 +216,7 @@ export function AdminCatalogPage() {
     try {
       const response = await listAlunos({
         page: studentsPage,
-        pageSize: 12,
+        pageSize: TABLE_PAGE_SIZE,
         search: debouncedStudentQuery || undefined,
         turma: classRoomFilter !== 'Todas' ? classRoomFilter : undefined,
       })
@@ -253,7 +255,7 @@ export function AdminCatalogPage() {
     try {
       const response = await listAdminLoans({
         page: loansPage,
-        pageSize: 12,
+        pageSize: TABLE_PAGE_SIZE,
         search: debouncedLoanQuery || undefined,
         status: loanStatusFilter !== 'Todos' ? loanStatusFilter : undefined,
         classRoomId: loanClassRoomFilter !== 'Todas' ? loanClassRoomFilter : undefined,
@@ -806,7 +808,7 @@ export function AdminCatalogPage() {
             )}
           </div>
 
-          {booksTotalPages > 1 && (
+          {booksTotal > 0 && (
             <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted">
               <span>
                 Página <strong className="text-foreground">{booksPage}</strong> de{' '}
@@ -1020,7 +1022,7 @@ export function AdminCatalogPage() {
             )}
           </div>
 
-          {studentsTotalPages > 1 && (
+          {studentsTotal > 0 && (
             <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted">
               <span>
                 Página <strong className="text-foreground">{studentsPage}</strong> de{' '}
@@ -1224,7 +1226,7 @@ export function AdminCatalogPage() {
             )}
           </div>
 
-          {loansTotalPages > 1 && (
+          {loansTotal > 0 && (
             <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted">
               <span>
                 Página <strong className="text-foreground">{loansPage}</strong> de{' '}
