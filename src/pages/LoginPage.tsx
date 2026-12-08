@@ -129,7 +129,7 @@ export function LoginPage() {
     e.preventDefault()
 
     if (!identifier.trim() || !password) {
-      setError('Informe seu ou e-mail institucional e sua senha.')
+      setError('Informe seu e-mail institucional e sua senha.')
       return
     }
 

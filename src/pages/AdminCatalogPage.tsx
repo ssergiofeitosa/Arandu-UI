@@ -79,7 +79,7 @@ export function AdminCatalogPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('books')
   const [summary, setSummary] = useState<AdminSummary | null>(null)
 
-  // Estado real da API para Acervo e Categorias (Épico 3)
+  // Estado do acervo e categorias
   const [categories, setCategories] = useState<CatalogCategory[]>([])
   const [books, setBooks] = useState<Book[]>([])
   const [booksTotal, setBooksTotal] = useState(0)
@@ -112,7 +112,7 @@ export function AdminCatalogPage() {
   const [loanClassRoomFilter, setLoanClassRoomFilter] = useState('Todas')
   const [returningLoanId, setReturningLoanId] = useState<string | null>(null)
 
-  // Estado real da API para Alunos e Turmas (Épico 2 — Onda 1)
+  // Estado de alunos e turmas
   const [classRooms, setClassRooms] = useState<ClassRoom[]>([])
   const [students, setStudents] = useState<Student[]>([])
   const [studentsTotal, setStudentsTotal] = useState(0)
@@ -336,7 +336,7 @@ export function AdminCatalogPage() {
       setActiveTab('books')
       notify({
         title: 'Obra publicada no acervo',
-        description: `"${created.title}" cadastrada no PostgreSQL.`,
+        description: `"${created.title}" cadastrada no acervo.`,
         variant: 'success',
       })
       await Promise.all([loadBooks(), loadSummary()])
@@ -407,7 +407,7 @@ export function AdminCatalogPage() {
         setCreatedCredentials({ student, temporaryPassword })
       }
       notify({
-        title: 'Aluno cadastrado no PostgreSQL',
+        title: 'Aluno cadastrado com sucesso',
         description: `${student.name} • Matrícula ${student.enrollmentId}`,
         variant: 'success',
       })

@@ -1,10 +1,3 @@
-/* Hallmark · shape: index-first (swapped from Feature Stack, draw 3c39e2) · genre: editorial · theme: Ink (deal 1/3, seed internal-digital-book-lending-5cbc·cb033cc3·2026-12-02·r0) · redesign: full
- * hero: Stage · nav: edge-aligned · footer: letter close · imagery: user covers 5 · signature: live ruled shelf + cover stage · ink: paper
- * axes: light/grotesk-sans/chromatic-teal · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V4 · weakest: V, compact 3-section cadence shares flat ruled paper with Ink reference; swapped Feature Stack for a live filterable shelf beside the active cover */
-/* Hallmark · waive 22 · ink and greys at zero chroma · a school notice and lending index is printed in plain black on paper */
-/* Hallmark · dropped "+420", setActiveIndex, setIsPaused, setIsFocused, setIsHovered, pointerStartXRef, goNext, goPrev, openBookOrLogin(book.id) · removed unverified count (46a) and replaced carousel controls with Ink live ruled shelf */
-
 @import "./tokens.css";
 @import "./base.css" layer(base);
 
